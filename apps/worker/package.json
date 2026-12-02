@@ -1,0 +1,38 @@
+{
+  "name": "@leadgrep/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "LeadGrep background worker (BullMQ): monitor scheduling, provider search, AI scoring.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "build": "tsdown",
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests",
+    "clean": "rimraf dist .turbo"
+  },
+  "dependencies": {
+    "@leadgrep/ai": "workspace:*",
+    "@leadgrep/core": "workspace:*",
+    "@leadgrep/database": "workspace:*",
+    "@leadgrep/env": "workspace:*",
+    "@leadgrep/providers": "workspace:*",
+    "@leadgrep/queue": "workspace:*",
+    "@leadgrep/security": "workspace:*",
+    "@leadgrep/types": "workspace:*",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@leadgrep/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "rimraf": "catalog:",
+    "tsdown": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

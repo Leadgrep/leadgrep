@@ -1,0 +1,51 @@
+{
+  "name": "@leadgrep/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "LeadGrep web application (Next.js App Router): dashboard, lead inbox and REST API.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "clean": "rimraf .next .turbo"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.10",
+    "@leadgrep/auth": "workspace:*",
+    "@leadgrep/core": "workspace:*",
+    "@leadgrep/database": "workspace:*",
+    "@leadgrep/env": "workspace:*",
+    "@leadgrep/queue": "workspace:*",
+    "@leadgrep/security": "workspace:*",
+    "@leadgrep/types": "workspace:*",
+    "@leadgrep/validation": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.86.0",
+    "next": "16.4.6",
+    "radix-ui": "^1.8.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-hook-form": "^7.92.0",
+    "shadcn": "^4.23.1",
+    "tw-animate-css": "^1.4.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@leadgrep/config": "workspace:*",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "catalog:",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "catalog:",
+    "eslint-config-next": "16.4.6",
+    "rimraf": "catalog:",
+    "tailwindcss": "4.3.3",
+    "typescript": "catalog:"
+  }
+}

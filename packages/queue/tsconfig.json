@@ -1,0 +1,4 @@
+{
+  "extends": "@leadgrep/config/tsconfig/library.json",
+  "include": ["src", "*.config.ts"]
+}

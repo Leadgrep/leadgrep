@@ -1,0 +1,29 @@
+{
+  "name": "leadgrep",
+  "private": true,
+  "description": "LeadGrep — open-source social intent lead discovery platform",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "clean": "turbo clean && rimraf node_modules/.cache .turbo",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @leadgrep/database db:generate",
+    "db:migrate": "pnpm --filter @leadgrep/database db:migrate",
+    "db:studio": "pnpm --filter @leadgrep/database db:studio"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1",
+    "rimraf": "catalog:",
+    "turbo": "^2.11.13",
+    "typescript": "catalog:"
+  }
+}
