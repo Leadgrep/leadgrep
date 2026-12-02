@@ -11,7 +11,7 @@ collects qualified opportunities in a single lead inbox.
 
 ## Self-hosted vs. managed cloud
 
-|                                             | Self-hosted (this repository)  | Managed cloud (future, separate) |
+|                                             | Self-hosted (this repository)  | Managed cloud |
 | ------------------------------------------- | ------------------------------ | -------------------------------- |
 | License                                     | AGPL-3.0                       | Commercial                       |
 | Infrastructure                              | You deploy it (Docker Compose) | Hosted by LeadGrep               |
