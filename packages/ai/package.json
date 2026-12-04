@@ -27,7 +27,8 @@
     "test:integration": "vitest run --project integration --passWithNoTests"
   },
   "dependencies": {
-    "@leadgrep/types": "workspace:*"
+    "@leadgrep/types": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@leadgrep/config": "workspace:*",

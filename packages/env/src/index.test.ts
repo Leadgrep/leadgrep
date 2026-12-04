@@ -100,6 +100,22 @@ describe("parseWorkerEnv", () => {
     });
     expect(env.WORKER_CONCURRENCY).toBe(5);
     expect(env.WORKER_HEALTH_PORT).toBe(3001);
+    expect(env.ENABLE_MOCK_PROVIDER).toBe(false);
+  });
+
+  it("parses the mock provider flag", () => {
+    const base = {
+      DATABASE_URL: validServer.DATABASE_URL,
+      REDIS_URL: validServer.REDIS_URL,
+      ENCRYPTION_KEY,
+    };
+    expect(parseWorkerEnv({ ...base, ENABLE_MOCK_PROVIDER: "TRUE" }).ENABLE_MOCK_PROVIDER).toBe(
+      true,
+    );
+    expect(parseWorkerEnv({ ...base, ENABLE_MOCK_PROVIDER: "0" }).ENABLE_MOCK_PROVIDER).toBe(false);
+    expect(issuesOf(() => parseWorkerEnv({ ...base, ENABLE_MOCK_PROVIDER: "yes" }))).toEqual([
+      "ENABLE_MOCK_PROVIDER",
+    ]);
   });
 
   it("validates numeric settings", () => {

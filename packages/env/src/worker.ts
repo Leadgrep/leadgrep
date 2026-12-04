@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   aiConfig,
+  booleanFlag,
   databaseUrl,
   encryptionKey,
   logLevel,
@@ -30,6 +31,8 @@ export const workerEnvSchema = z.object({
   WORKER_CONCURRENCY: positiveInt(5, 50),
   /** Port for the worker's HTTP health endpoint. */
   WORKER_HEALTH_PORT: positiveInt(3001, 65535),
+  /** Registers the labelled mock provider (fake posts). Development only; refused in production. */
+  ENABLE_MOCK_PROVIDER: booleanFlag,
   ...aiConfig,
   ...providerConfig,
 });

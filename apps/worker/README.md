@@ -13,11 +13,13 @@ pnpm --filter @leadgrep/worker start   # run dist/index.js
 - Validates its environment (`DATABASE_URL`, `REDIS_URL`, `ENCRYPTION_KEY`, optional
   `WORKER_CONCURRENCY`, `WORKER_HEALTH_PORT`) and exits with variable names only, never values.
 - Registers job schedulers: monitor-scheduling tick (60s) and stale-run cleanup (hourly).
-- Processes `monitor-scheduling` (`schedule-due-monitors`, `dispatch-monitor-run`) and `maintenance`
-  (`fail-stale-runs`). Invalid payloads fail permanently, without retries.
+- Processes `monitor-scheduling` (`schedule-due-monitors`, `dispatch-monitor-run`), `provider-search`
+  (the discovery pipeline: fetch → filter → skip known → AI scoring → store) and `maintenance`
+  (`fail-stale-runs`). Invalid payloads fail permanently, without retries. Transient provider/AI errors
+  retry with backoff (3 attempts); permanent ones fail the run with a readable message.
 - `GET /health` on `WORKER_HEALTH_PORT` (default 3001): 200 when PostgreSQL and Redis answer, 503 otherwise.
 - Graceful shutdown on SIGINT/SIGTERM: active jobs finish, then connections close (forced after 30s).
 
-The provider registry is empty until provider adapters land, so dispatched runs are recorded as
-failed with "not available in this installation". Provider search, normalization, scoring and
-enrichment processors come in later phases.
+Providers: Hacker News (built in), plus the labelled mock with `ENABLE_MOCK_PROVIDER=true`
+(development only, refused in production). AI scoring is enabled when the key for `AI_PROVIDER` is
+set; otherwise matching posts are stored unscored.

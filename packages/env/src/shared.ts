@@ -23,6 +23,14 @@ const blankToUndefined = (value: unknown) =>
 
 export const optionalString = z.preprocess(blankToUndefined, z.string().trim().optional());
 
+/** `true`/`1` → true, `false`/`0`/unset → false. */
+export const booleanFlag = z
+  .preprocess(
+    (value) => (typeof value === "string" ? value.trim().toLowerCase() || undefined : value),
+    z.enum(["true", "false", "1", "0"], { error: "must be true or false" }).optional(),
+  )
+  .transform((value) => value === "true" || value === "1");
+
 export const requiredString = (message: string) =>
   z.preprocess(blankToUndefined, z.string({ error: message }).trim().min(1, message));
 

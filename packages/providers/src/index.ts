@@ -26,3 +26,10 @@ export {
 } from "./errors/provider-errors";
 export { fetchJson, parseRetryAfter, type FetchJsonOptions } from "./http/fetch-json";
 export { ProviderRegistry } from "./registry/provider-registry";
+export {
+  createHackerNewsProvider,
+  normalizeHackerNewsHit,
+  type HackerNewsProviderOptions,
+} from "./adapters/hackernews";
+export { createMockProvider, MOCK_LABEL } from "./adapters/mock";
+export { createBuiltinProviderRegistry, type BuiltinProviderOptions } from "./registry/builtin";

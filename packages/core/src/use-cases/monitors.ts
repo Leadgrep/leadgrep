@@ -10,6 +10,7 @@ import {
   initialNextRunAt,
   rescheduleForInterval,
 } from "../domain/monitor-schedule";
+import { BooleanQuerySyntaxError, parseBooleanQuery } from "../domain/boolean-query";
 import { BusinessValidationError, NotFoundError } from "../errors";
 import type { MonitorListFilters, MonitorValues } from "../interfaces/repositories";
 import { systemClock, type DiscoveryQueue, type ProviderLookup } from "../interfaces/services";
@@ -37,6 +38,21 @@ export function createMonitorService(deps: MonitorServiceDependencies) {
     }
   }
 
+  function assertValidBooleanQuery(query: string | null | undefined): void {
+    if (!query?.trim()) return;
+    try {
+      parseBooleanQuery(query);
+    } catch (error) {
+      if (error instanceof BooleanQuerySyntaxError) {
+        throw new BusinessValidationError(
+          `Invalid boolean query: ${error.message}`,
+          "booleanQuery",
+        );
+      }
+      throw error;
+    }
+  }
+
   async function requireMonitor(workspaceId: Id, monitorId: Id): Promise<Monitor> {
     const monitor = await monitors.findById(workspaceId, monitorId);
     if (!monitor) throw new NotFoundError("Monitor");
@@ -60,6 +76,7 @@ export function createMonitorService(deps: MonitorServiceDependencies) {
         throw new NotFoundError("Project");
       }
       assertKnownPlatforms(data.platforms);
+      assertValidBooleanQuery(data.booleanQuery);
       return monitors.create(workspaceId, {
         ...data,
         nextRunAt: initialNextRunAt(data.isActive, clock.now()),
@@ -92,6 +109,7 @@ export function createMonitorService(deps: MonitorServiceDependencies) {
         );
       }
       if (changes.platforms) assertKnownPlatforms(changes.platforms);
+      assertValidBooleanQuery(changes.booleanQuery);
 
       const now = clock.now();
       let nextRunAt: Date | null | undefined;

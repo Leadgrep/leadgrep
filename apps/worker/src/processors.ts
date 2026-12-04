@@ -1,4 +1,4 @@
-import type { Logger, SchedulingService } from "@leadgrep/core";
+import type { DiscoveryService, Logger, SchedulingService } from "@leadgrep/core";
 import {
   InvalidJobPayloadError,
   isJobName,
@@ -67,5 +67,25 @@ export function createMaintenanceProcessor(deps: {
       default:
         return unknownJob(job);
     }
+  };
+}
+
+/** Whether this attempt is the job's last (BullMQ increments `attemptsMade` after a failure). */
+export function isFinalAttempt(job: Pick<Job, "attemptsMade" | "opts">): boolean {
+  return job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+}
+
+/**
+ * `provider-search` queue: runs the discovery pipeline for one (monitor run, provider).
+ * Transient errors are thrown (BullMQ retries with backoff); permanent errors and the final attempt
+ * resolve with a failed run instead.
+ */
+export function createProviderSearchProcessor(deps: {
+  discovery: Pick<DiscoveryService, "runProviderSearch">;
+}) {
+  return async (job: Job): Promise<unknown> => {
+    if (job.name !== JOB_NAMES.searchProvider) return unknownJob(job);
+    const payload = payloadOf(job, JOB_NAMES.searchProvider);
+    return deps.discovery.runProviderSearch(payload, { finalAttempt: isFinalAttempt(job) });
   };
 }

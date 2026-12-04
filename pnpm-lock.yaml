@@ -220,6 +220,9 @@ importers:
       '@leadgrep/types':
         specifier: workspace:*
         version: link:../types
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@leadgrep/config':
         specifier: workspace:*
@@ -403,9 +406,15 @@ importers:
 
   packages/providers:
     dependencies:
+      '@leadgrep/security':
+        specifier: workspace:*
+        version: link:../security
       '@leadgrep/types':
         specifier: workspace:*
         version: link:../types
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@leadgrep/config':
         specifier: workspace:*

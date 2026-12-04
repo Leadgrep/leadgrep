@@ -1,8 +1,15 @@
 import type { AddressInfo } from "node:net";
-import { createCredentialResolver, createSchedulingService, type Logger } from "@leadgrep/core";
-import { createDatabase, createRepositories, sql } from "@leadgrep/database";
+import { createIntentScorerFromEnv, describeAIConfiguration } from "@leadgrep/ai";
+import {
+  createCredentialResolver,
+  createDiscoveryService,
+  createSchedulingService,
+  type IntentScorer,
+  type Logger,
+} from "@leadgrep/core";
+import { createDatabase, createRepositories, createUnitOfWork, sql } from "@leadgrep/database";
 import type { WorkerEnv } from "@leadgrep/env";
-import { ProviderRegistry } from "@leadgrep/providers";
+import { createBuiltinProviderRegistry, type ProviderRegistry } from "@leadgrep/providers";
 import {
   createDiscoveryQueue,
   createQueues,
@@ -15,7 +22,11 @@ import {
 } from "@leadgrep/queue";
 import { createCredentialCipher } from "@leadgrep/security";
 import { createHealthServer } from "./health";
-import { createMaintenanceProcessor, createMonitorSchedulingProcessor } from "./processors";
+import {
+  createMaintenanceProcessor,
+  createMonitorSchedulingProcessor,
+  createProviderSearchProcessor,
+} from "./processors";
 
 export interface RunningWorker {
   /** Port the health server listens on. */
@@ -27,11 +38,23 @@ export interface RunningWorker {
 export interface StartWorkerOptions {
   env: Pick<
     WorkerEnv,
-    "DATABASE_URL" | "REDIS_URL" | "ENCRYPTION_KEY" | "WORKER_CONCURRENCY" | "WORKER_HEALTH_PORT"
+    | "NODE_ENV"
+    | "DATABASE_URL"
+    | "REDIS_URL"
+    | "ENCRYPTION_KEY"
+    | "WORKER_CONCURRENCY"
+    | "WORKER_HEALTH_PORT"
+    | "ENABLE_MOCK_PROVIDER"
+    | "AI_PROVIDER"
+    | "AI_MODEL"
+    | "GEMINI_API_KEY"
+    | "OPENAI_API_KEY"
   >;
   logger: Logger;
-  /** Source providers. Empty until provider adapters are added; other distributions pass their own. */
+  /** Source providers. Default: the built-in registry (plus the mock when enabled). */
   providers?: ProviderRegistry;
+  /** Intent scorer. Default: from AI_* environment variables; `null` disables scoring. */
+  scorer?: IntentScorer | null;
   /** Redis key prefix override (tests). */
   queuePrefix?: string;
   /** Scheduler tick interval override (tests). */
@@ -40,6 +63,9 @@ export interface StartWorkerOptions {
 
 export async function startWorker(options: StartWorkerOptions): Promise<RunningWorker> {
   const { env, logger } = options;
+  if (env.ENABLE_MOCK_PROVIDER && env.NODE_ENV === "production") {
+    throw new Error("ENABLE_MOCK_PROVIDER must not be enabled when NODE_ENV=production");
+  }
   // Fails fast on a missing/invalid key before touching any infrastructure.
   const cipher = createCredentialCipher(env.ENCRYPTION_KEY);
 
@@ -55,13 +81,25 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
   const queuePrefix = options.queuePrefix ? { prefix: options.queuePrefix } : {};
   const queues = createQueues(redis, queuePrefix);
   const repositories = createRepositories(database.db);
-  const providers = options.providers ?? new ProviderRegistry();
+  const providers =
+    options.providers ?? createBuiltinProviderRegistry({ enableMock: env.ENABLE_MOCK_PROVIDER });
+  const credentials = createCredentialResolver({ repositories, cipher });
+  const scorer =
+    options.scorer === undefined ? createIntentScorerFromEnv(env) : (options.scorer ?? undefined);
 
   const scheduling = createSchedulingService({
     repositories,
     queue: createDiscoveryQueue(queues),
     providers,
-    credentials: createCredentialResolver({ repositories, cipher }),
+    credentials,
+    logger,
+  });
+  const discovery = createDiscoveryService({
+    repositories,
+    unitOfWork: createUnitOfWork(database.db),
+    providers,
+    credentials,
+    scorer,
     logger,
   });
 
@@ -95,6 +133,11 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
         createMonitorSchedulingProcessor({ scheduling, logger }),
         { connection: redis, concurrency: env.WORKER_CONCURRENCY, ...queuePrefix },
       ),
+      createQueueWorker(QUEUE_NAMES.providerSearch, createProviderSearchProcessor({ discovery }), {
+        connection: redis,
+        concurrency: env.WORKER_CONCURRENCY,
+        ...queuePrefix,
+      }),
       createQueueWorker(QUEUE_NAMES.maintenance, createMaintenanceProcessor({ scheduling }), {
         connection: redis,
         concurrency: 1,
@@ -137,8 +180,17 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
     },
     "Worker ready",
   );
-  if (providers.list().length === 0) {
-    logger.warn({}, "No source providers registered: monitor runs will be recorded as failed");
+  const ai = describeAIConfiguration(env);
+  if (!scorer) {
+    logger.warn(
+      { provider: ai.provider, reason: ai.configured ? "disabled" : ai.reason },
+      "AI scoring disabled: matching posts are stored as unscored leads",
+    );
+  } else if (ai.configured) {
+    logger.info({ provider: ai.provider, model: ai.model }, "AI intent scoring enabled");
+  }
+  if (providers.has("mock")) {
+    logger.warn({}, "Mock provider enabled: it generates FAKE posts labelled [MOCK DATA]");
   }
 
   let stopping: Promise<void> | undefined;

@@ -70,9 +70,22 @@ curl http://127.0.0.1:3001/health      # 200 {"status":"ok","checks":{"database"
 
 The worker registers two BullMQ job schedulers on start (idempotent): a monitor-scheduling tick every 60s
 and an hourly stale-run cleanup. It processes the `monitor-scheduling` and `maintenance` queues.
-No provider adapters are registered yet, so each due monitor's runs are recorded as failed with
-"not available in this installation". Provider adapters and the provider-search, normalization and AI
-scoring processors are added in later phases.
+It processes three queues: `monitor-scheduling` (tick + dispatch), `provider-search` (the discovery
+pipeline) and `maintenance`. Built-in providers: **Hacker News** (no key needed). Reddit, X, LinkedIn
+and Firecrawl adapters come later.
+
+AI scoring uses `AI_PROVIDER` (`gemini` or `openai`) with `GEMINI_API_KEY` / `OPENAI_API_KEY` and an
+optional `AI_MODEL` (defaults: `gemini-flash-latest`, `gpt-5.4-mini`). Without a key, posts that match
+a monitor's keywords are stored as **unscored** leads and the worker logs a warning.
+
+`ENABLE_MOCK_PROVIDER=true` registers the `mock` provider, which generates fake posts labelled
+`[MOCK DATA]` for offline development. The worker refuses to start with it when `NODE_ENV=production`.
+
+Live tests against the real Hacker News and AI APIs are opt-in:
+
+```bash
+LEADGREP_LIVE_TESTS=1 pnpm test:integration
+```
 
 ## Tests
 

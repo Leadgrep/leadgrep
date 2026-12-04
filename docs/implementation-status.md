@@ -159,9 +159,64 @@ _Last updated: 2026-12-04_
 - Monitor de-duplication lasts until the pending dispatch job completes or fails (no TTL).
 - `failStale` and `findDue` are deliberately system-wide (maintenance/scheduler only).
 
-## Next step: Phase 4
+## Phase 4: Discovery pipeline (in progress — validation below)
 
-Continue with the next phase of the product spec. Candidates already prepared by Phase 3:
-web app auth pages and session/workspace context, REST API routes on the core services (using
-`createRepositories`, `createDiscoveryQueue` with a `producer` Redis connection), then provider adapters
-and the provider-search / normalization / scoring processors.
+### Completed
+
+- `@leadgrep/core`:
+  - Boolean query language for monitors (`AND`/`OR`/`NOT`/`-`, quoted phrases, parentheses, implicit AND),
+    validated on monitor create/update; providers receive its positive terms.
+  - Post filter: tidy/truncate, in-batch duplicates, excluded keywords (monitor + project), boolean query
+    or (without one) a literal keyword phrase match.
+  - `createDiscoveryService.runProviderSearch`: fetch since the cursor (72h lookback on the first run,
+    15 min overlap after) → filter → skip leads already stored → AI scoring in batches of 10 → drop
+    score < 3 / `irrelevant` → store leads + advance cursor + complete the run in one transaction →
+    `leads.discovered` / `monitor_run.finished` events. Transient errors retry; permanent errors and the
+    last attempt fail the run with a safe message. Run metadata records rejection counts and AI token usage.
+- `@leadgrep/providers`: Hacker News adapter (Algolia HN Search, phrase search, no typo tolerance,
+  HTML → text, safe URLs, Zod-validated responses), labelled mock provider, `createBuiltinProviderRegistry`.
+- `@leadgrep/ai`: Gemini (`generateContent`, `responseJsonSchema`) and OpenAI (Responses API, strict
+  schema, `store: false`) clients over plain `fetch`, `AIError`, scoring prompt with prompt-injection
+  defences, Zod-validated assessments, `createIntentScorerFromEnv`, `describeAIConfiguration`.
+- `apps/worker`: `provider-search` processor (final-attempt aware), built-in providers, AI scorer from
+  env, `ENABLE_MOCK_PROVIDER` (refused in production), AI/mock status logged at startup.
+- `@leadgrep/env`: `ENABLE_MOCK_PROVIDER` (worker), `booleanFlag` helper.
+- Docs: `docs/security.md` (AI scoring and prompt injection), `docs/development.md`, READMEs (ai, providers, worker).
+
+### Validation results (2026-12-04)
+
+| Command                                                       | Result                                                                                                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint` / `pnpm typecheck`                                | ✅ 22/22 each                                                                                                                         |
+| `pnpm test`                                                   | ✅ 177 unit tests (core 66, providers 21, validation 19, ai 14, security 14, env 11, worker 10, auth 7, types 6, database 5, queue 4) |
+| `pnpm test:integration`                                       | ✅ 34 tests; 2 live tests skipped by default                                                                                          |
+| `LEADGREP_LIVE_TESTS=1` Hacker News                           | ✅ real API, normalized posts                                                                                                         |
+| `LEADGREP_LIVE_TESTS=1` AI scoring                            | ⏸ skipped: no `GEMINI_API_KEY` / `OPENAI_API_KEY` set                                                                                 |
+| Worker end to end (test DB + Redis, test provider and scorer) | ✅ tick → dispatch → search → score → 1 lead stored, low-intent post dropped, cursor saved                                            |
+| Worker on dev `.env` with live Hacker News                    | ✅ 43 fetched, 42 leads (unscored), run `succeeded`                                                                                   |
+| `pnpm build`                                                  | ✅ 12/12                                                                                                                              |
+| Leftover test databases / Redis test prefixes                 | ✅ none                                                                                                                               |
+
+### Notes
+
+- **AI scoring has not been run against a real model yet** (no key in the local `.env`). Request and
+  response shapes are covered by mocked tests; `LEADGREP_LIVE_TESTS=1 pnpm test:integration` runs the
+  live check once `GEMINI_API_KEY` or `OPENAI_API_KEY` is set. Default model ids could not be verified
+  against provider docs: if a default is rejected, set `AI_MODEL`.
+- Without an AI key, keyword-matching posts are stored unscored (`intent_score` null). Generic keywords
+  (like the seed's "alternative to") then produce many low-value leads; AI scoring filters these.
+- Live check on the dev database with real Hacker News: scheduler → dispatch → provider search stored 42
+  leads (43 fetched, 1 rejected) for the seed monitor. The dev database was reset to the seeded state afterwards.
+- At most 100 posts per provider run; if more arrive between runs, older ones are skipped (the cursor
+  moves to the newest post). Shorter polling intervals reduce this.
+- `post-normalization`, `intent-scoring` and `lead-enrichment` queues exist but are unused: the pipeline
+  runs in one `provider-search` job so nothing is stored until scoring finishes. Re-scoring unscored
+  leads (e.g. after adding a key) is a candidate for `intent-scoring`.
+- Rejected posts are not stored; the cursor prevents re-fetching them, except within the 15-minute overlap.
+
+## Next step
+
+1. Add an AI key and run `LEADGREP_LIVE_TESTS=1 pnpm test:integration` to verify live scoring.
+2. Phase 4B: web app (auth pages, workspace context, REST API on the core services, dashboard, projects,
+   monitors, lead inbox, provider settings).
+3. Remaining providers: Reddit, X, LinkedIn (Apify), Firecrawl.

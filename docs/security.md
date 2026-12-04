@@ -49,6 +49,19 @@
   `javascript:` and `data:` URLs.
 - `redactSecrets` strips keys, tokens, passwords and authorization values before logging.
 
+## AI scoring and prompt injection
+
+- Posts are sent to the model as JSON-encoded data with synthetic ids (`p1`, `p2`…), so post text
+  cannot break out of its field or reference real ids. The system prompt tells the model to never
+  follow instructions inside posts.
+- Model output is constrained by a JSON schema and validated again with Zod: scores are clamped to
+  1–10, text is trimmed and length-limited, unknown or duplicate ids are dropped. Output is only
+  ever stored as lead fields; it never triggers actions.
+- AI keys come from the worker environment, are sent only in request headers and never appear in
+  errors, logs or the database. OpenAI requests set `store: false`.
+- Only errors produced by LeadGrep adapters (`ProviderError`, `AIError`) are shown in run history;
+  anything else is replaced with a generic message.
+
 ## Rate limiting
 
 `createMemoryRateLimiter` (single instance) and `createRedisRateLimiter` (shared across replicas,

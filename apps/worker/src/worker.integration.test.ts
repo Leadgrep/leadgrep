@@ -3,6 +3,7 @@ import {
   createProjectService,
   createWorkspaceService,
   noopLogger,
+  type IntentScorer,
 } from "@leadgrep/core";
 import { createRepositories, users } from "@leadgrep/database";
 import { createTestDatabase, type TestDatabase } from "@leadgrep/database/testing";
@@ -16,14 +17,31 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startWorker, type RunningWorker } from "./worker";
 
-/** Test-only provider: never searches anything (the provider-search processor arrives later). */
+/** Test-only provider (registered under the hackernews id) returning two fixed posts. */
 const testProvider: LeadGrepProvider = {
   id: "hackernews",
   displayName: "Test provider",
   capabilities: { search: true, pagination: false, incrementalSync: false },
   requiresCredentials: false,
   validateCredentials: async () => ({ valid: true }),
-  searchPosts: async () => ({ posts: [] }),
+  searchPosts: async () => ({
+    posts: [
+      {
+        provider: "hackernews",
+        externalId: "buyer",
+        sourceUrl: "https://example.test/buyer",
+        content: "Looking for a CRM alternative, ready to pay",
+        publishedAt: new Date(Date.now() - 60_000),
+      },
+      {
+        provider: "hackernews",
+        externalId: "noise",
+        sourceUrl: "https://example.test/noise",
+        content: "CRM alternative memes",
+        publishedAt: new Date(Date.now() - 120_000),
+      },
+    ],
+  }),
   metadata: {
     description: "test",
     availability: "experimental",
@@ -43,6 +61,21 @@ async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean, t
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }
+
+/** Test-only scorer: high intent for "buyer", irrelevant for everything else. */
+const testScorer: IntentScorer = {
+  scorePosts: async (_context, posts) => ({
+    assessments: posts.map((post) => ({
+      externalId: post.externalId,
+      intentScore: post.externalId === "buyer" ? 9 : 1,
+      intentCategory: post.externalId === "buyer" ? "active_buying" : "irrelevant",
+      intentReason: "test",
+      painPointSummary: "",
+      buyingSignals: [],
+      relevanceSummary: "test",
+    })),
+  }),
+};
 
 const canRun = Boolean(
   process.env.DATABASE_URL && process.env.REDIS_URL && process.env.ENCRYPTION_KEY,
@@ -64,9 +97,13 @@ describe.skipIf(!canRun)("worker (integration)", () => {
         ENCRYPTION_KEY: process.env.ENCRYPTION_KEY!,
         WORKER_CONCURRENCY: 2,
         WORKER_HEALTH_PORT: 0,
+        NODE_ENV: "test",
+        ENABLE_MOCK_PROVIDER: false,
+        AI_PROVIDER: "gemini",
       },
       logger: noopLogger,
       providers: new ProviderRegistry().register(testProvider),
+      scorer: testScorer,
       queuePrefix: prefix,
       monitorTickEveryMs: 500,
     });
@@ -96,7 +133,7 @@ describe.skipIf(!canRun)("worker (integration)", () => {
     expect((await fetch(`http://127.0.0.1:${worker.healthPort}/other`)).status).toBe(404);
   });
 
-  it("schedules a due monitor and dispatches provider runs end to end", async () => {
+  it("schedules, dispatches, searches, scores and stores leads end to end", async () => {
     const repositories = createRepositories(testDb.db);
     const [user] = await testDb.db
       .insert(users)
@@ -123,14 +160,28 @@ describe.skipIf(!canRun)("worker (integration)", () => {
           { monitorId: monitor.id },
           { page: 1, pageSize: 10 },
         ),
-      (page) => page.total >= 2,
+      (page) =>
+        page.total >= 2 &&
+        page.items.every((run) => run.status !== "queued" && run.status !== "running"),
     );
     expect(runs.items.map((run) => [run.provider, run.status]).sort()).toEqual([
-      ["hackernews", "queued"],
+      ["hackernews", "succeeded"],
       ["reddit", "failed"],
     ]);
-    const hnRun = runs.items.find((run) => run.provider === "hackernews")!;
-    expect(await queues.providerSearch.getJob(`provider-search-${hnRun.id}`)).toBeDefined();
+    expect(runs.items.find((run) => run.provider === "hackernews")).toMatchObject({
+      postsFetched: 2,
+      postsFiltered: 1,
+      leadsCreated: 1,
+    });
+
+    const leads = await repositories.leads.list(workspace.id, {}, "score", {
+      page: 1,
+      pageSize: 10,
+    });
+    expect(leads.items.map((lead) => [lead.externalId, lead.intentScore, lead.monitorId])).toEqual([
+      ["buyer", 9, monitor.id],
+    ]);
+    expect(await repositories.discoveryCursors.get(monitor.id, "hackernews")).not.toBeNull();
 
     const scheduled = await repositories.monitors.findById(workspace.id, monitor.id);
     expect(scheduled?.lastRunAt).not.toBeNull();

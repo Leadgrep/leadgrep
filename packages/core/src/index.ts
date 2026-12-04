@@ -17,6 +17,22 @@ export {
 } from "./errors";
 
 // Domain rules
+export {
+  BooleanQuerySyntaxError,
+  extractSearchTerms,
+  matchesBooleanQuery,
+  normalizeForMatching,
+  parseBooleanQuery,
+  type BooleanQueryNode,
+} from "./domain/boolean-query";
+export {
+  filterPosts,
+  MAX_LEAD_CONTENT_LENGTH,
+  tidyPost,
+  type PostFilterResult,
+  type PostFilterRules,
+  type PostRejectionReason,
+} from "./domain/post-filter";
 export { isLeadStatus, isLeadStatusChange, OPEN_LEAD_STATUSES } from "./domain/lead-status";
 export {
   addMinutes,
@@ -77,6 +93,13 @@ export {
 
 // Use cases
 export type { CoreDependencies } from "./use-cases/dependencies";
+export {
+  createDiscoveryService,
+  type DiscoveryOptions,
+  type DiscoveryService,
+  type DiscoveryServiceDependencies,
+  type ProviderSearchOutcome,
+} from "./use-cases/discovery";
 export { createLeadService, type LeadService } from "./use-cases/leads";
 export {
   createMonitorService,

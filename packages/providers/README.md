@@ -1,7 +1,14 @@
 # @leadgrep/providers
 
-Source provider contracts, registry, errors and HTTP helper. Provider adapters (Hacker News, Reddit, X,
-LinkedIn, Firecrawl, mock) are added in later phases.
+Source provider contracts, registry, errors, HTTP helper and adapters.
+
+| Provider     | Status | Notes                                                                                             |
+| ------------ | ------ | ------------------------------------------------------------------------------------------------- |
+| `hackernews` | stable | Public Algolia HN Search API, no key. Phrase search per keyword, no typo tolerance, URLs ignored. |
+| `mock`       | dev    | Fake posts labelled `[MOCK DATA]`, example.com links. Only with `ENABLE_MOCK_PROVIDER=true`.      |
+
+Reddit, X, LinkedIn (Apify) and Firecrawl adapters come in a later phase.
+`createBuiltinProviderRegistry({ enableMock })` returns the registry the worker uses.
 
 - `LeadGrepProvider`: the `SocialProvider` contract plus UI metadata (credential/config fields, setup steps).
 - `ProviderRegistry`: `register` / `replace` / `get` / `find` / `list`; implements the core `ProviderLookup` port.
