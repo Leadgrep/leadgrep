@@ -31,3 +31,6 @@ export interface AITokenUsage {
   outputTokens: number;
   totalTokens: number;
 }
+
+/** Leads scoring at or above this are "high intent" (strong problem/solution-seeking intent). */
+export const HIGH_INTENT_THRESHOLD = 7;

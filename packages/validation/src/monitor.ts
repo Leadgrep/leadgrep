@@ -53,5 +53,11 @@ export const updateMonitorSchema = z
   .partial()
   .refine((value) => Object.keys(value).length > 0, "No fields to update");
 
-export type CreateMonitorInput = z.infer<typeof createMonitorSchema>;
-export type UpdateMonitorInput = z.infer<typeof updateMonitorSchema>;
+/** What callers send (fields with defaults are optional). */
+export type CreateMonitorInput = z.input<typeof createMonitorSchema>;
+/** Validated, normalized result of parsing `CreateMonitorInput`. */
+export type CreateMonitorData = z.output<typeof createMonitorSchema>;
+/** What callers send (fields with defaults are optional). */
+export type UpdateMonitorInput = z.input<typeof updateMonitorSchema>;
+/** Validated, normalized result of parsing `UpdateMonitorInput`. */
+export type UpdateMonitorData = z.output<typeof updateMonitorSchema>;

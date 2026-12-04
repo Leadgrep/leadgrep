@@ -102,11 +102,66 @@ _Last updated: 2026-12-04_
 - Re-scoring of previously _filtered_ posts is only prevented by discovery cursors for now; decide in
   Phase 6 whether to track processed-but-rejected posts.
 
-## Next step: Phase 3 (backend infrastructure)
+## Phase 3: Backend infrastructure (done)
 
-1. Drizzle repository implementations of the `@leadgrep/core` ports, with workspace-isolation integration tests.
-2. Core use cases: projects, monitors (create/update/pause/resume/run), lead inbox, status changes, statistics.
-3. Seed script for local development.
-4. `@leadgrep/queue`: Redis connection, BullMQ queue definitions, job payload schemas, scheduler.
-5. Worker bootstrap: env validation, health endpoint, queue processors wiring, graceful shutdown.
-6. `@leadgrep/providers`: contracts re-export, `ProviderRegistry`, error types.
+### Completed
+
+- `@leadgrep/providers`: `LeadGrepProvider` contract (+ UI metadata), `ProviderRegistry`, typed
+  `ProviderError`s (`retryable`, `retryAfterMs`), `fetchJson` (timeouts, abort, status mapping, no body echo).
+- `@leadgrep/core`:
+  - Domain rules: monitor schedule (due now on create/resume, `nextRunAt = null` when paused, interval
+    changes anchored to the last run), lead status changes (any → any, same status is a no-op),
+    time-zone aware start of day.
+  - Services: workspaces, projects, monitors (create/update/delete/pause/resume/run now/run history),
+    lead inbox + history + status change (transaction + `lead_events` + domain event), dashboard statistics,
+    provider credentials (encrypt with AAD, validate, disconnect, secret-free summaries), credential
+    resolver, scheduling (enqueue due monitors, dispatch one provider-search job per platform, fail stale runs).
+  - `@leadgrep/core/testing`: in-memory repositories, unit of work and recording queue.
+  - `@leadgrep/validation` now exports `*Input` (Zod input, defaults optional) and `*Data` (parsed) types.
+- `@leadgrep/database`: PostgreSQL repositories for every core port, `createRepositories(db)`,
+  `createUnitOfWork(db)`. Workspace-scoped queries, batched dedup inserts, literal ILIKE search,
+  `NULLS LAST` score sorting, aggregated statistics, credential upsert that resets validation.
+- `@leadgrep/queue`: ioredis connection (worker/producer roles), 6 queues under the `leadgrep` prefix,
+  default retry/retention options, Zod payload schemas (validated on enqueue and in the worker),
+  `createDiscoveryQueue` (per-monitor de-duplication, idempotent provider-search ids),
+  `registerJobSchedulers` (60s tick, hourly stale-run cleanup), `createQueueWorker`.
+- `apps/worker`: env validation, PostgreSQL + Redis + queues + scheduling service wiring, processors for
+  `monitor-scheduling` and `maintenance` (invalid payloads are unrecoverable), `/health` endpoint, graceful
+  shutdown with a 30s limit.
+- Seed: `pnpm db:seed` (`apps/web/scripts/seed.ts`): dev login, Development workspace, labelled example
+  project, paused monitor; no leads; idempotent; refuses `NODE_ENV=production`.
+- Docs: `docs/development.md` (seed, worker, tests), package READMEs (core, database, queue, providers, worker).
+
+### Validation results (2026-12-04)
+
+| Command                                          | Result                                                                                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format`                                    | ✅                                                                                                                                  |
+| `pnpm lint`                                      | ✅ 22/22                                                                                                                            |
+| `pnpm typecheck`                                 | ✅ 22/22                                                                                                                            |
+| `pnpm test`                                      | ✅ 126 unit tests (core 41, validation 19, security 14, providers 13, env 10, auth 7, types 6, worker 6, database 5, queue 4, ai 1) |
+| `pnpm test:integration`                          | ✅ 34 tests (database 18, auth 6, queue 5, worker 3, security 2)                                                                    |
+| `pnpm build`                                     | ✅ 12/12                                                                                                                            |
+| Worker `node dist/index.js` with dev `.env`      | ✅ ready; `/health` → 200 `{"status":"ok",…}`                                                                                       |
+| Worker with invalid env                          | ✅ exits, names invalid variables only                                                                                              |
+| `pnpm db:seed` twice; with `NODE_ENV=production` | ✅ idempotent (1 user/workspace/project/monitor, 0 leads); refused in production                                                    |
+| Leftover test databases / Redis test prefixes    | ✅ none                                                                                                                             |
+
+### Notes
+
+- No provider adapters are registered yet: the worker records each dispatched provider run as failed
+  ("not available in this installation"). The seed's monitor is paused for this reason.
+- `provider-search` jobs have no processor until the discovery pipeline phase. Stale `queued`/`running`
+  runs are failed by the hourly maintenance job after 6 hours.
+- Env-based provider credentials (`REDDIT_CLIENT_ID`, …) are not yet mapped into `createCredentialResolver`'s
+  `fallback`; add the mapping together with each adapter.
+- `credentialAad` (core) and `credentialContext` (security) produce the same string; keep them in sync.
+- Monitor de-duplication lasts until the pending dispatch job completes or fails (no TTL).
+- `failStale` and `findDue` are deliberately system-wide (maintenance/scheduler only).
+
+## Next step: Phase 4
+
+Continue with the next phase of the product spec. Candidates already prepared by Phase 3:
+web app auth pages and session/workspace context, REST API routes on the core services (using
+`createRepositories`, `createDiscoveryQueue` with a `producer` Redis connection), then provider adapters
+and the provider-search / normalization / scoring processors.

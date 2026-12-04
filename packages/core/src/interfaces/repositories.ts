@@ -1,10 +1,4 @@
 import type {
-  CreateMonitorInput,
-  CreateProjectInput,
-  UpdateMonitorInput,
-  UpdateProjectInput,
-} from "@leadgrep/validation";
-import type {
   DiscoveryCursor,
   Id,
   JsonObject,
@@ -13,10 +7,12 @@ import type {
   LeadEventType,
   LeadFilters,
   LeadSortField,
+  LeadStatisticsQuery,
   LeadStatus,
   Monitor,
   MonitorRun,
   MonitorRunStatus,
+  MonitorRunWithMonitor,
   Page,
   PageRequest,
   Project,
@@ -25,10 +21,11 @@ import type {
   ProviderId,
   Workspace,
 } from "@leadgrep/types";
+import type { CreateProjectData, UpdateProjectData } from "@leadgrep/validation";
 
 /*
  * Persistence ports. Every method that reads or writes workspace data takes `workspaceId`
- * and must scope its query by it — implementations never trust ids alone.
+ * and must scope its query by it: implementations never trust ids alone.
  */
 
 export interface WorkspaceRepository {
@@ -40,12 +37,26 @@ export interface WorkspaceRepository {
 }
 
 export interface ProjectRepository {
-  create(workspaceId: Id, input: CreateProjectInput): Promise<Project>;
+  create(workspaceId: Id, input: CreateProjectData): Promise<Project>;
   findById(workspaceId: Id, projectId: Id): Promise<Project | null>;
   list(workspaceId: Id, page: PageRequest): Promise<Page<Project>>;
-  update(workspaceId: Id, projectId: Id, input: UpdateProjectInput): Promise<Project | null>;
+  update(workspaceId: Id, projectId: Id, input: UpdateProjectData): Promise<Project | null>;
   /** Returns false when nothing was deleted. */
   delete(workspaceId: Id, projectId: Id): Promise<boolean>;
+}
+
+/** Fields stored for a monitor (scheduling fields are computed by core). */
+export interface MonitorValues {
+  projectId: Id;
+  name: string;
+  description: string | null;
+  keywords: string[];
+  excludedKeywords: string[];
+  booleanQuery: string | null;
+  platforms: ProviderId[];
+  pollingIntervalMinutes: Monitor["pollingIntervalMinutes"];
+  isActive: boolean;
+  nextRunAt: Date | null;
 }
 
 export interface MonitorListFilters {
@@ -54,18 +65,20 @@ export interface MonitorListFilters {
 }
 
 export interface MonitorRepository {
-  create(workspaceId: Id, input: CreateMonitorInput & { nextRunAt: Date | null }): Promise<Monitor>;
+  create(workspaceId: Id, values: MonitorValues): Promise<Monitor>;
   findById(workspaceId: Id, monitorId: Id): Promise<Monitor | null>;
   list(workspaceId: Id, filters: MonitorListFilters, page: PageRequest): Promise<Page<Monitor>>;
   update(
     workspaceId: Id,
     monitorId: Id,
-    input: UpdateMonitorInput & { nextRunAt?: Date | null },
+    changes: Partial<Omit<MonitorValues, "projectId">>,
   ): Promise<Monitor | null>;
   delete(workspaceId: Id, monitorId: Id): Promise<boolean>;
   /** Active monitors with `nextRunAt <= now`, across all workspaces (used by the scheduler). */
   findDue(now: Date, limit: number): Promise<Monitor[]>;
+  /** Records that a run was dispatched and when the next one is due. */
   recordRunScheduled(
+    workspaceId: Id,
     monitorId: Id,
     schedule: { lastRunAt: Date; nextRunAt: Date | null },
   ): Promise<void>;
@@ -129,29 +142,37 @@ export interface LeadEventRepository {
   listForLead(workspaceId: Id, leadId: Id): Promise<LeadEvent[]>;
 }
 
+export type MonitorRunChanges = Partial<
+  Pick<
+    MonitorRun,
+    | "status"
+    | "startedAt"
+    | "completedAt"
+    | "postsFetched"
+    | "postsFiltered"
+    | "leadsCreated"
+    | "errorMessage"
+    | "metadata"
+  >
+>;
+
 export interface MonitorRunRepository {
   create(run: {
     monitorId: Id;
     workspaceId: Id;
     provider: ProviderId;
     status?: MonitorRunStatus;
+    errorMessage?: string | null;
+    completedAt?: Date | null;
   }): Promise<MonitorRun>;
-  update(
-    runId: Id,
-    changes: Partial<
-      Pick<
-        MonitorRun,
-        | "status"
-        | "completedAt"
-        | "postsFetched"
-        | "postsFiltered"
-        | "leadsCreated"
-        | "errorMessage"
-        | "metadata"
-      >
-    >,
-  ): Promise<MonitorRun | null>;
+  findById(workspaceId: Id, runId: Id): Promise<MonitorRun | null>;
+  update(workspaceId: Id, runId: Id, changes: MonitorRunChanges): Promise<MonitorRun | null>;
   list(workspaceId: Id, filters: { monitorId?: Id }, page: PageRequest): Promise<Page<MonitorRun>>;
+  /**
+   * System maintenance (all workspaces): marks runs still queued/running that started before
+   * `startedBefore` as failed. Returns the number of runs changed.
+   */
+  failStale(startedBefore: Date, errorMessage: string, completedAt: Date): Promise<number>;
 }
 
 export interface DiscoveryCursorRepository {
@@ -166,7 +187,7 @@ export interface DiscoveryCursorRepository {
 export interface ProviderCredentialRepository {
   find(workspaceId: Id, provider: ProviderId): Promise<ProviderCredentialRecord | null>;
   listForWorkspace(workspaceId: Id): Promise<ProviderCredentialRecord[]>;
-  /** Values must already be encrypted. */
+  /** Values must already be encrypted. Resets validation status to `unvalidated`. */
   upsert(record: {
     workspaceId: Id;
     provider: ProviderId;
@@ -180,4 +201,38 @@ export interface ProviderCredentialRepository {
     result: { status: ProviderCredentialStatus; error: string | null; validatedAt: Date },
   ): Promise<void>;
   delete(workspaceId: Id, provider: ProviderId): Promise<boolean>;
+}
+
+export interface LeadStatistics {
+  totalLeads: number;
+  highIntentLeads: number;
+  leadsToday: number;
+  unscoredLeads: number;
+  leadsByProvider: { provider: ProviderId; count: number }[];
+  leadsByStatus: { status: LeadStatus; count: number }[];
+  /** Counts per scored value; scores with no leads may be omitted. */
+  scoreCounts: { score: number; count: number }[];
+}
+
+export interface StatisticsRepository {
+  getLeadStatistics(workspaceId: Id, query: LeadStatisticsQuery): Promise<LeadStatistics>;
+  getRecentRuns(workspaceId: Id, limit: number): Promise<MonitorRunWithMonitor[]>;
+}
+
+/** All persistence ports, bound to one connection or transaction. */
+export interface Repositories {
+  workspaces: WorkspaceRepository;
+  projects: ProjectRepository;
+  monitors: MonitorRepository;
+  monitorRuns: MonitorRunRepository;
+  discoveryCursors: DiscoveryCursorRepository;
+  leads: LeadRepository;
+  leadEvents: LeadEventRepository;
+  providerCredentials: ProviderCredentialRepository;
+  statistics: StatisticsRepository;
+}
+
+/** Runs work atomically: everything done through the given repositories commits or rolls back together. */
+export interface UnitOfWork {
+  transaction<T>(work: (repositories: Repositories) => Promise<T>): Promise<T>;
 }

@@ -56,6 +56,15 @@ export function slugify(input: string): string {
   return slug.length >= 2 ? slug : "workspace";
 }
 
-export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>;
-export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>;
-export type UpdateUserSettingsInput = z.infer<typeof updateUserSettingsSchema>;
+/** What callers send (fields with defaults are optional). */
+export type CreateWorkspaceInput = z.input<typeof createWorkspaceSchema>;
+/** Validated, normalized result of parsing `CreateWorkspaceInput`. */
+export type CreateWorkspaceData = z.output<typeof createWorkspaceSchema>;
+/** What callers send (fields with defaults are optional). */
+export type UpdateWorkspaceInput = z.input<typeof updateWorkspaceSchema>;
+/** Validated, normalized result of parsing `UpdateWorkspaceInput`. */
+export type UpdateWorkspaceData = z.output<typeof updateWorkspaceSchema>;
+/** What callers send (fields with defaults are optional). */
+export type UpdateUserSettingsInput = z.input<typeof updateUserSettingsSchema>;
+/** Validated, normalized result of parsing `UpdateUserSettingsInput`. */
+export type UpdateUserSettingsData = z.output<typeof updateUserSettingsSchema>;

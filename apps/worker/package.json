@@ -11,8 +11,9 @@
     "start": "node --env-file-if-exists=../../.env dist/index.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run --passWithNoTests",
-    "clean": "rimraf dist .turbo"
+    "test": "vitest run --project unit --passWithNoTests",
+    "clean": "rimraf dist .turbo",
+    "test:integration": "vitest run --project integration --passWithNoTests"
   },
   "dependencies": {
     "@leadgrep/ai": "workspace:*",

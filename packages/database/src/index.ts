@@ -1,6 +1,6 @@
 /**
  * @leadgrep/database — PostgreSQL schema (Drizzle ORM), connection and migrations.
- * Repositories are added in a later phase.
+ * Repositories implement the @leadgrep/core persistence ports.
  */
 export {
   createDatabase,
@@ -11,6 +11,19 @@ export {
   type DatabaseExecutor,
 } from "./client";
 export { MIGRATIONS_FOLDER, runMigrations } from "./migrate";
+export {
+  createDiscoveryCursorRepository,
+  createLeadEventRepository,
+  createLeadRepository,
+  createMonitorRepository,
+  createMonitorRunRepository,
+  createProjectRepository,
+  createProviderCredentialRepository,
+  createRepositories,
+  createStatisticsRepository,
+  createUnitOfWork,
+  createWorkspaceRepository,
+} from "./repositories";
 export * from "./relations";
 export * from "./schema";
 

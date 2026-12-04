@@ -15,6 +15,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 docker compose -f docker-compose.dev.yml up -d   # PostgreSQL 17 + Redis 7
 pnpm install
+pnpm build          # shared packages must be built once before db:migrate / db:seed
+pnpm db:migrate
+pnpm db:seed        # optional: development login, workspace, example project
 pnpm dev
 ```
 
@@ -46,3 +49,37 @@ pnpm db:studio     # Drizzle Studio
 ```
 
 `packages/database/drizzle.config.ts` reads `DATABASE_URL` from the environment or the root `.env`.
+
+### Development seed
+
+`pnpm db:seed` (`apps/web/scripts/seed.ts`) creates, idempotently:
+
+- a login: `dev@example.com` / `leadgrep-dev-password` (override with `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`),
+- a **Development** workspace owned by that user,
+- an **Example project (seed data)** and a **paused** example monitor.
+
+It never creates leads (leads only come from real discovery) and refuses to run when `NODE_ENV=production`.
+Re-running it reuses existing records and never changes an existing user's password.
+
+## Worker
+
+```bash
+pnpm --filter @leadgrep/worker dev     # tsx watch, reads the root .env
+curl http://127.0.0.1:3001/health      # 200 {"status":"ok","checks":{"database":"ok","redis":"ok"}}
+```
+
+The worker registers two BullMQ job schedulers on start (idempotent): a monitor-scheduling tick every 60s
+and an hourly stale-run cleanup. It processes the `monitor-scheduling` and `maintenance` queues.
+No provider adapters are registered yet, so each due monitor's runs are recorded as failed with
+"not available in this installation". Provider adapters and the provider-search, normalization and AI
+scoring processors are added in later phases.
+
+## Tests
+
+```bash
+pnpm test               # unit tests (no services needed)
+pnpm test:integration   # needs Docker PostgreSQL + Redis and the root .env
+```
+
+Integration tests create a temporary database per test file (`leadgrep_test_*`, dropped afterwards) and
+use random BullMQ prefixes (`leadgrep-test-*`, obliterated afterwards), so they never touch dev data.

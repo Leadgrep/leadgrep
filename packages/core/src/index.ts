@@ -1,9 +1,11 @@
 /**
  * @leadgrep/core — framework-agnostic business logic.
  *
- * Phase 2 provides the ports (repository, provider, AI, queue and event interfaces) and
- * domain errors. Use cases built on these ports land in the next phase.
+ * Services are created with explicit dependencies (repositories, queue, providers, clock…), so the
+ * same logic runs in the web app, the worker and other distributions.
  */
+
+// Errors
 export {
   BusinessValidationError,
   ConflictError,
@@ -13,6 +15,19 @@ export {
   NotFoundError,
   type DomainErrorCode,
 } from "./errors";
+
+// Domain rules
+export { isLeadStatus, isLeadStatusChange, OPEN_LEAD_STATUSES } from "./domain/lead-status";
+export {
+  addMinutes,
+  hasSearchTerms,
+  initialNextRunAt,
+  nextRunAfterDispatch,
+  rescheduleForInterval,
+} from "./domain/monitor-schedule";
+export { startOfDayInTimeZone } from "./domain/time";
+
+// Events
 export {
   createCompositeEventPublisher,
   noopEventPublisher,
@@ -22,16 +37,24 @@ export {
   type LeadStatusChangedEvent,
   type MonitorRunFinishedEvent,
 } from "./events/domain-events";
+
+// Ports
 export type {
   DiscoveryCursorRepository,
   LeadEventRepository,
   LeadRepository,
+  LeadStatistics,
   MonitorListFilters,
   MonitorRepository,
+  MonitorRunChanges,
   MonitorRunRepository,
+  MonitorValues,
   NewLead,
   ProjectRepository,
   ProviderCredentialRepository,
+  Repositories,
+  StatisticsRepository,
+  UnitOfWork,
   WorkspaceRepository,
 } from "./interfaces/repositories";
 export {
@@ -43,8 +66,38 @@ export {
   type IntentScorer,
   type IntentScoringResult,
   type Logger,
+  type MonitorRunJob,
   type MonitorRunTrigger,
   type ProviderLookup,
+  type ProviderSearchJob,
   type ReplyGenerator,
   type ScoringContext,
+  type SecretCipher,
 } from "./interfaces/services";
+
+// Use cases
+export type { CoreDependencies } from "./use-cases/dependencies";
+export { createLeadService, type LeadService } from "./use-cases/leads";
+export {
+  createMonitorService,
+  type MonitorService,
+  type MonitorServiceDependencies,
+} from "./use-cases/monitors";
+export { createProjectService, type ProjectService } from "./use-cases/projects";
+export {
+  createCredentialResolver,
+  createProviderCredentialService,
+  credentialAad,
+  type ProviderCredentialService,
+  type ProviderCredentialServiceDependencies,
+} from "./use-cases/provider-credentials";
+export {
+  createSchedulingService,
+  type DispatchedRun,
+  type DispatchResult,
+  type SchedulingService,
+  type SchedulingServiceDependencies,
+  STALE_RUN_MINUTES,
+} from "./use-cases/scheduling";
+export { createStatisticsService, type StatisticsService } from "./use-cases/statistics";
+export { createWorkspaceService, type WorkspaceService } from "./use-cases/workspaces";

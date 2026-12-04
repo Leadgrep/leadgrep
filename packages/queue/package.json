@@ -27,9 +27,11 @@
     "test:integration": "vitest run --project integration --passWithNoTests"
   },
   "dependencies": {
+    "@leadgrep/core": "workspace:*",
     "@leadgrep/types": "workspace:*",
     "bullmq": "^6.7.10",
-    "ioredis": "^6.1.1"
+    "ioredis": "^6.1.1",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@leadgrep/config": "workspace:*",

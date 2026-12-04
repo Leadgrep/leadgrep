@@ -13,4 +13,7 @@ export const connectProviderSchema = z.object({
     .default({}),
 });
 
-export type ConnectProviderInput = z.infer<typeof connectProviderSchema>;
+/** What callers send (fields with defaults are optional). */
+export type ConnectProviderInput = z.input<typeof connectProviderSchema>;
+/** Validated, normalized result of parsing `ConnectProviderInput`. */
+export type ConnectProviderData = z.output<typeof connectProviderSchema>;

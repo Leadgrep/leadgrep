@@ -1,17 +1,43 @@
 # @leadgrep/core
 
-Framework-agnostic business logic. Currently provides the ports every other layer implements (repositories, provider lookup, credential resolution, intent scoring, reply generation, discovery queue, clock, logger), domain errors, and domain events with a fault-isolating composite publisher.
+Framework-agnostic business logic for LeadGrep. It defines **ports** (repository, provider, credential,
+queue, AI, clock and logger interfaces) and **use-case services** built only on those ports. Database,
+queue, provider and AI packages implement the ports; apps wire them together.
 
-Use cases (projects, monitors, discovery, lead inbox) are built on these ports in Phase 3.
+## Services
 
-## Usage
+| Factory                           | Responsibilities                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `createWorkspaceService`          | create (unique slug from name, owner membership), get, update                                       |
+| `createProjectService`            | CRUD, workspace-scoped                                                                              |
+| `createMonitorService`            | CRUD, pause / resume, run now (queued, de-duplicated), run history; validates project and platforms |
+| `createLeadService`               | inbox (filters, search, sort, pagination), lead history, status change + event (transactional)      |
+| `createStatisticsService`         | dashboard metrics; "today" in the user's time zone; zero-filled 1–10 score distribution             |
+| `createProviderCredentialService` | connect (encrypt, AAD-bound), validate, disconnect, list summaries — never returns secrets          |
+| `createCredentialResolver`        | server-side decryption for workers, with optional deployment-wide fallback                          |
+| `createSchedulingService`         | enqueue due monitors, dispatch one provider-search job per platform, fail stale runs                |
+
+Every service takes explicit dependencies, so the same logic runs in the web app, the worker and other
+distributions:
 
 ```ts
-import { NotFoundError, type LeadRepository, type EventPublisher } from "@leadgrep/core";
+import { createLeadService } from "@leadgrep/core";
+import { createRepositories, createUnitOfWork } from "@leadgrep/database";
+
+const leads = createLeadService({
+  repositories: createRepositories(db),
+  unitOfWork: createUnitOfWork(db),
+});
+await leads.updateLeadStatus(workspaceId, leadId, "contacted", userId);
 ```
+
+## Testing helpers
+
+`@leadgrep/core/testing` provides in-memory repositories, an in-memory unit of work and a recording
+`DiscoveryQueue` for unit tests. They are not production stores.
 
 ## Rules
 
-- Public API is exported only from `src/index.ts` and compiled to `dist/`.
-- Must not import Next.js, React, or anything from `apps/*`.
-- `pnpm test` runs unit tests; `pnpm test:integration` runs `*.integration.test.ts` against Docker services.
+- Public API is exported only from `src/index.ts` (and `src/testing/index.ts`) and compiled to `dist/`.
+- Must not import Next.js, React, any database/queue library, or anything from `apps/*`.
+- Every repository method that reads or changes workspace data takes the `workspaceId`.

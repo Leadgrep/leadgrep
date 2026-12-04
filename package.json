@@ -19,7 +19,8 @@
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @leadgrep/database db:generate",
     "db:migrate": "pnpm --filter @leadgrep/database db:migrate",
-    "db:studio": "pnpm --filter @leadgrep/database db:studio"
+    "db:studio": "pnpm --filter @leadgrep/database db:studio",
+    "db:seed": "pnpm --filter @leadgrep/web seed"
   },
   "devDependencies": {
     "prettier": "^3.10.1",

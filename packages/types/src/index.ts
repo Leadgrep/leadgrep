@@ -8,4 +8,5 @@ export * from "./lead";
 export * from "./monitor";
 export * from "./project";
 export * from "./provider";
+export * from "./statistics";
 export * from "./workspace";

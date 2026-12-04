@@ -1,5 +1,28 @@
 /**
- * @leadgrep/providers — public entry point.
- * Only symbols exported from this file are part of the package's public API.
+ * @leadgrep/providers — source provider contracts, registry, errors and HTTP helpers.
+ * Adapters (Hacker News, Reddit, X, LinkedIn, Firecrawl, mock) are added in Phase 4.
  */
-export const PACKAGE_NAME = "@leadgrep/providers" as const;
+export type {
+  LeadGrepProvider,
+  NormalizedPost,
+  ProviderAvailability,
+  ProviderCapabilities,
+  ProviderConfigField,
+  ProviderCredentialField,
+  ProviderCredentials,
+  ProviderId,
+  ProviderMetadata,
+  ProviderSearchRequest,
+  ProviderSearchResult,
+  ProviderValidationResult,
+  SocialProvider,
+} from "./contracts/provider";
+export {
+  isProviderError,
+  isRetryableProviderError,
+  ProviderError,
+  providerErrors,
+  type ProviderErrorKind,
+} from "./errors/provider-errors";
+export { fetchJson, parseRetryAfter, type FetchJsonOptions } from "./http/fetch-json";
+export { ProviderRegistry } from "./registry/provider-registry";

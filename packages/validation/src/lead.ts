@@ -35,5 +35,8 @@ export const leadListQuerySchema = paginationSchema
     { message: "minScore must not exceed maxScore", path: ["minScore"] },
   );
 
-export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
+/** What callers send (fields with defaults are optional). */
+export type UpdateLeadInput = z.input<typeof updateLeadSchema>;
+/** Validated, normalized result of parsing `UpdateLeadInput`. */
+export type UpdateLeadData = z.output<typeof updateLeadSchema>;
 export type LeadListQuery = z.infer<typeof leadListQuerySchema>;

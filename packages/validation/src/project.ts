@@ -36,5 +36,11 @@ export const updateProjectSchema = z
   .partial()
   .refine((value) => Object.keys(value).length > 0, "No fields to update");
 
-export type CreateProjectInput = z.infer<typeof createProjectSchema>;
-export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
+/** What callers send (fields with defaults are optional). */
+export type CreateProjectInput = z.input<typeof createProjectSchema>;
+/** Validated, normalized result of parsing `CreateProjectInput`. */
+export type CreateProjectData = z.output<typeof createProjectSchema>;
+/** What callers send (fields with defaults are optional). */
+export type UpdateProjectInput = z.input<typeof updateProjectSchema>;
+/** Validated, normalized result of parsing `UpdateProjectInput`. */
+export type UpdateProjectData = z.output<typeof updateProjectSchema>;

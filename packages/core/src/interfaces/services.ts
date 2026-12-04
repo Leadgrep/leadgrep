@@ -9,9 +9,9 @@ import type {
   SocialProvider,
 } from "@leadgrep/types";
 
-/** Looks up source providers (implemented by the provider registry). */
+/** Looks up source providers (implemented by `ProviderRegistry` in @leadgrep/providers). */
 export interface ProviderLookup {
-  get(providerId: ProviderId): SocialProvider | undefined;
+  find(providerId: ProviderId): SocialProvider | undefined;
   list(): SocialProvider[];
 }
 
@@ -22,6 +22,15 @@ export interface ProviderLookup {
  */
 export interface CredentialResolver {
   resolve(workspaceId: Id, providerId: ProviderId): Promise<ProviderCredentials | undefined>;
+}
+
+/**
+ * Authenticated encryption for stored secrets (implemented by `createCredentialCipher`
+ * in @leadgrep/security). `context` binds a ciphertext to where it is stored.
+ */
+export interface SecretCipher {
+  encrypt(plaintext: string, context?: string): string;
+  decrypt(payload: string, context?: string): string;
 }
 
 /** Project context given to the AI. */
@@ -57,13 +66,29 @@ export interface ReplyGenerator {
 
 export type MonitorRunTrigger = "scheduled" | "manual";
 
+export interface MonitorRunJob {
+  workspaceId: Id;
+  monitorId: Id;
+  trigger: MonitorRunTrigger;
+}
+
+export interface ProviderSearchJob {
+  workspaceId: Id;
+  monitorId: Id;
+  runId: Id;
+  provider: ProviderId;
+  trigger: MonitorRunTrigger;
+}
+
 /** Enqueues discovery work (implemented by @leadgrep/queue). */
 export interface DiscoveryQueue {
-  enqueueMonitorRun(job: {
-    workspaceId: Id;
-    monitorId: Id;
-    trigger: MonitorRunTrigger;
-  }): Promise<{ jobId: string }>;
+  /**
+   * Requests a monitor run. While a run of the same monitor is still waiting or active,
+   * further requests are de-duplicated and return the existing job id.
+   */
+  enqueueMonitorRun(job: MonitorRunJob): Promise<{ jobId: string; deduplicated: boolean }>;
+  /** One search job per provider, so a failing provider never blocks the others. */
+  enqueueProviderSearch(job: ProviderSearchJob): Promise<{ jobId: string }>;
 }
 
 export interface Clock {
