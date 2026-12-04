@@ -2,7 +2,7 @@ import type { NormalizedPost } from "@leadgrep/types";
 import { describe, expect, it, vi } from "vitest";
 import { createIntentScorerFromEnv, DEFAULT_AI_MODELS, describeAIConfiguration } from "./config";
 import { AIError } from "./errors";
-import { createGeminiClient } from "./providers/gemini";
+import { createGeminiClient, geminiThinkingConfig } from "./providers/gemini";
 import { createOpenAIClient } from "./providers/openai";
 import { createIntentScorer } from "./scoring/intent-scorer";
 import {
@@ -126,7 +126,12 @@ describe("Gemini client", () => {
         candidates: [
           { content: { parts: [{ text: JSON.stringify(goodOutput) }] }, finishReason: "STOP" },
         ],
-        usageMetadata: { promptTokenCount: 300, candidatesTokenCount: 80, totalTokenCount: 380 },
+        usageMetadata: {
+          promptTokenCount: 300,
+          candidatesTokenCount: 80,
+          thoughtsTokenCount: 20,
+          totalTokenCount: 400,
+        },
       }),
     );
     const scorer = createIntentScorer(
@@ -138,7 +143,7 @@ describe("Gemini client", () => {
       ["hn-42", 9],
       ["hn-43", 1],
     ]);
-    expect(result.usage).toEqual({ inputTokens: 300, outputTokens: 80, totalTokens: 380 });
+    expect(result.usage).toEqual({ inputTokens: 300, outputTokens: 100, totalTokens: 400 });
 
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(
@@ -147,8 +152,18 @@ describe("Gemini client", () => {
     expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe(KEY);
     expect(url).not.toContain(KEY);
     const body = JSON.parse(String(init.body));
-    expect(body.generationConfig).toMatchObject({ responseMimeType: "application/json" });
+    expect(body.generationConfig).toMatchObject({
+      responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: "low" },
+    });
     expect(body.generationConfig.responseJsonSchema.required).toEqual(["assessments"]);
+  });
+
+  it("asks Gemini 3+ for low thinking and leaves older models alone", () => {
+    expect(geminiThinkingConfig("gemini-3.8-flash")).toEqual({ thinkingLevel: "low" });
+    expect(geminiThinkingConfig("gemini-flash-latest")).toEqual({ thinkingLevel: "low" });
+    expect(geminiThinkingConfig("gemini-2.5-flash")).toBeUndefined();
+    expect(geminiThinkingConfig("models/gemini-1.5-pro")).toBeUndefined();
   });
 
   it("returns no assessments (posts stay unscored) when output is blocked", async () => {

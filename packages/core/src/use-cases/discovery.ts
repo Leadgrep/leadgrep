@@ -65,6 +65,10 @@ export type ProviderSearchOutcome =
   | { status: "succeeded"; postsFetched: number; postsFiltered: number; leadsCreated: number }
   | { status: "failed"; message: string };
 
+/** Run-history message for runs whose job died without finishing (see `abandonRun`). */
+export const ABANDONED_RUN_MESSAGE =
+  "The search was interrupted (the worker stopped or the job timed out). It will run again at the next scheduled time.";
+
 /** A failure that retrying cannot fix; its message is shown in run history. */
 class PermanentDiscoveryError extends Error {
   override readonly name = "DiscoveryError";
@@ -158,6 +162,27 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
   }
 
   return {
+    /**
+     * Marks a run failed when its job ended without `runProviderSearch` finishing it: the worker
+     * crashed or was killed mid-search, or the job stalled too often. Without this the run would
+     * stay "running" until the stale-run cleanup. Returns whether the run was changed.
+     */
+    async abandonRun(
+      job: Pick<ProviderSearchJob, "workspaceId" | "runId">,
+      message = ABANDONED_RUN_MESSAGE,
+    ): Promise<boolean> {
+      const run = await monitorRuns.findById(job.workspaceId, job.runId);
+      if (!run || run.status === "succeeded" || run.status === "failed") return false;
+      await monitorRuns.update(job.workspaceId, run.id, {
+        status: "failed",
+        completedAt: clock.now(),
+        errorMessage: message,
+      });
+      logger.warn({ runId: run.id, provider: run.provider }, "Abandoned interrupted run");
+      await finish(run, "failed");
+      return true;
+    },
+
     async runProviderSearch(
       job: ProviderSearchJob,
       context: { finalAttempt: boolean } = { finalAttempt: true },

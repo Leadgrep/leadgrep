@@ -12,7 +12,7 @@ export {
 } from "./config";
 export { AI_PROVIDER_NAMES, AIError, isAIError, type AIErrorKind } from "./errors";
 export type { StructuredGenerationClient } from "./providers/client";
-export { createGeminiClient } from "./providers/gemini";
+export { createGeminiClient, geminiThinkingConfig } from "./providers/gemini";
 export { createOpenAIClient } from "./providers/openai";
 export { createIntentScorer, type IntentScorer } from "./scoring/intent-scorer";
 export {

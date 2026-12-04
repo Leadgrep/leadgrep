@@ -94,6 +94,7 @@ export {
 // Use cases
 export type { CoreDependencies } from "./use-cases/dependencies";
 export {
+  ABANDONED_RUN_MESSAGE,
   createDiscoveryService,
   type DiscoveryOptions,
   type DiscoveryService,

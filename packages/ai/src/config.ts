@@ -6,7 +6,8 @@ import { createIntentScorer, type IntentScorer } from "./scoring/intent-scorer";
 
 /**
  * Default models when `AI_MODEL` is unset. `gemini-flash-latest` is Google's alias for the newest
- * Flash model; pin a specific model with `AI_MODEL` for reproducible scoring.
+ * Flash model (verified 2026-12-04: resolves to `gemini-3.8-flash`); pin a specific model with
+ * `AI_MODEL` for reproducible scoring. `gpt-5.4-mini` has not been verified against the live API.
  */
 export const DEFAULT_AI_MODELS: Record<AIProviderId, string> = {
   gemini: "gemini-flash-latest",

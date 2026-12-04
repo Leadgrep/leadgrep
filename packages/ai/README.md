@@ -21,7 +21,11 @@ const { assessments, usage } = await scorer.scorePosts(project, posts);
 - `AIError`: `authentication`, `rate_limited`, `unavailable`, `invalid_request`, `invalid_response`
   with `retryable`; messages never contain keys, prompts or post text.
 - Default models (`DEFAULT_AI_MODELS`): `gemini-flash-latest` (Google's alias for the newest Flash
-  model) and `gpt-5.4-mini`. Pin a model with `AI_MODEL` for reproducible scoring.
+  model; `gemini-3.8-flash` as of December 2026) and `gpt-5.4-mini`. Pin a model with `AI_MODEL`
+  for reproducible scoring.
+- Gemini 3+ models are asked for `thinkingLevel: "low"`: scoring needs no deep reasoning, and the
+  default (high) thinking made batches take up to ~64s with thousands of thinking tokens. Thinking
+  tokens are counted as output tokens in usage.
 
 ## Scoring rubric
 

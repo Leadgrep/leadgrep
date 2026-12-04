@@ -21,10 +21,22 @@ const responseSchema = z.object({
     .object({
       promptTokenCount: z.number().default(0),
       candidatesTokenCount: z.number().default(0),
+      /** Billed as output tokens but reported separately. */
+      thoughtsTokenCount: z.number().default(0),
       totalTokenCount: z.number().default(0),
     })
     .optional(),
 });
+
+/**
+ * Gemini 3+ "thinks" at a high level by default, which made scoring slow and erratic in practice
+ * (one 10-post batch spent 7.5k thinking tokens and took 64s; with "low": 7–11s and no thinking
+ * tokens). Scoring needs no deep reasoning, so we ask for "low". Gemini 1.x/2.x models use a
+ * different setting (`thinkingBudget`) and reject `thinkingLevel`, so they get none.
+ */
+export function geminiThinkingConfig(model: string): { thinkingLevel: "low" } | undefined {
+  return /^(models\/)?gemini-[12](\.|-)/.test(model) ? undefined : { thinkingLevel: "low" };
+}
 
 /** Google Gemini via the REST `generateContent` endpoint with JSON-schema structured output. */
 export function createGeminiClient(options: {
@@ -33,6 +45,7 @@ export function createGeminiClient(options: {
   timeoutMs?: number;
   fetch?: typeof fetch;
 }): StructuredGenerationClient {
+  const thinkingConfig = geminiThinkingConfig(options.model);
   return {
     provider: "gemini",
     model: options.model,
@@ -51,6 +64,7 @@ export function createGeminiClient(options: {
               temperature: 0.2,
               responseMimeType: "application/json",
               responseJsonSchema: schema,
+              ...(thinkingConfig ? { thinkingConfig } : {}),
             },
           },
         },
@@ -89,7 +103,7 @@ export function createGeminiClient(options: {
         usage: usage
           ? {
               inputTokens: usage.promptTokenCount,
-              outputTokens: usage.candidatesTokenCount,
+              outputTokens: usage.candidatesTokenCount + usage.thoughtsTokenCount,
               totalTokens: usage.totalTokenCount,
             }
           : undefined,

@@ -6,6 +6,7 @@ import { startWorker } from "./worker";
 import {
   createMaintenanceProcessor,
   createMonitorSchedulingProcessor,
+  createProviderSearchFailureHandler,
   createProviderSearchProcessor,
   isFinalAttempt,
 } from "./processors";
@@ -152,6 +153,28 @@ describe("provider search processor", () => {
 
   it("treats jobs without attempts configured as single-attempt", () => {
     expect(isFinalAttempt({ attemptsMade: 0, opts: {} })).toBe(true);
+  });
+
+  it("marks the run failed only when the job failed for good", async () => {
+    const abandonRun = vi.fn(async () => true);
+    const onFailed = createProviderSearchFailureHandler({
+      discovery: { abandonRun },
+      logger: noopLogger,
+    });
+    const searchJob = (finishedOn?: number, data: unknown = payload) =>
+      ({ name: JOB_NAMES.searchProvider, data, finishedOn }) as Job;
+
+    await onFailed(searchJob()); // will be retried
+    await onFailed(searchJob(Date.now(), { ...payload, runId: "not-a-uuid" }));
+    await onFailed({ ...job(JOB_NAMES.dispatchMonitorRun, {}), finishedOn: Date.now() } as Job);
+    await onFailed(undefined);
+    expect(abandonRun).not.toHaveBeenCalled();
+
+    await onFailed(searchJob(Date.now()));
+    expect(abandonRun).toHaveBeenCalledWith(payload);
+
+    abandonRun.mockRejectedValueOnce(new Error("db down"));
+    await expect(onFailed(searchJob(Date.now()))).resolves.toBeUndefined();
   });
 });
 

@@ -28,68 +28,17 @@ _Last updated: 2026-12-04_
 
 ### Validation results (2026-12-02, Windows 11, Node 26.13.1, pnpm 10.34.9)
 
-| Command                                                              | Result                                                                  |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `pnpm install`                                                       | ✅ no peer-dependency warnings                                          |
-| `pnpm format`                                                        | ✅                                                                      |
-| `pnpm lint`                                                          | ✅ 22/22 tasks                                                          |
-| `pnpm typecheck`                                                     | ✅ 22/22 tasks                                                          |
-| `pnpm test`                                                          | ✅ 11 test files, 11 tests                                              |
-| `pnpm build`                                                         | ✅ 12/12 tasks (all `dist/index.js` + `.d.ts`; Next standalone build)   |
-| Worker `node dist/index.js`                                          | ✅ starts; SIGTERM handler exits 0                                      |
-| `next start` → `/`, `/api/health`                                    | ✅ 200, `{"status":"ok"}`                                               |
-| `next dev` (Turbopack) → `/api/health`                               | ✅                                                                      |
-| Dist import check (`import("@leadgrep/*")` from worker)              | ✅                                                                      |
-| `docker compose -f docker-compose.dev.yml up -d --wait` (2026-12-04) | ✅ Postgres 17.12 + Redis healthy; host connections via `.env` verified |
-
-### Known notes
-
-- **Turborepo cache never hits until the first git commit.** With no `HEAD`, turbo's git hashing fails and
-  every task is a cache miss. Resolves itself after the initial commit.
-- TypeScript is pinned to 6.0 (typescript-eslint requires `<6.1`); ESLint is pinned to 9 (`eslint-config-next`
-  plugins do not support 10, and pnpm reports ESLint 9 as deprecated). Revisit both when the ecosystem catches up.
-- `next/font/google` downloads Geist at build time, so Docker builds need network access (or switch to a local font later).
-- `apps/web/AGENTS.md` is generated and re-created by `next dev`; keep it committed.
-- tsdown `.d.ts` generation takes ~4–5 s per package; enabling `isolatedDeclarations` later would speed it up.
-
-## Phase 2: Shared foundations (done)
-
-### Completed
-
-- `@leadgrep/types`: domain types and enumeration constants (single source of truth for DB enums and Zod),
-  including the `SocialProvider` contract, `NormalizedPost`, intent assessment and pagination types.
-- `@leadgrep/validation`: Zod 4 schemas for projects, monitors, lead updates, inbox queries, provider
-  connections, workspaces and user settings. Update schemas never inject defaults.
-- `@leadgrep/env`: separate server / worker / client validation; values never appear in errors; secrets in
-  `NEXT_PUBLIC_*` are rejected. New optional vars: `WORKER_CONCURRENCY`, `WORKER_HEALTH_PORT`.
-- `@leadgrep/security`: AES-256-GCM credential cipher (random nonce, context-bound AAD, no plaintext
-  fallback), HTML-to-text and untrusted-text sanitization, safe external URLs, secret redaction,
-  memory and Redis (atomic Lua) rate limiters.
-- `@leadgrep/database`: Drizzle schema for all 14 tables (spec tables + Better Auth session/account/
-  verification), relations, composite workspace foreign keys, lead dedup unique index, check constraints,
-  inbox indexes, `0000_init` migration, `runMigrations()`, `dist/migrate-cli.js`,
-  `@leadgrep/database/testing` (temporary migrated databases). Query helpers re-exported.
-- `@leadgrep/auth`: Better Auth (email/password, scrypt, UUID ids, `leadgrep.` cookies, endpoint rate
-  limits, telemetry off), `SessionProvider` port, role permissions (owner/admin/member),
-  `requireWorkspacePermission()` (404 for non-members, 403 for missing permission).
-- `@leadgrep/core`: repository / provider / credential / AI / queue / clock / logger ports, domain errors,
-  domain events with a fault-isolating composite publisher.
-- Shared Vitest preset (`@leadgrep/config/vitest`): `unit` and `integration` projects; integration tests
-  load the root `.env`. Root script `pnpm test:integration`.
-- Package exports now use the `default` condition (works for both `import` and `require`).
-- Docs: `docs/database.md`, `docs/security.md`, package READMEs.
-
-### Validation results (2026-12-04)
-
-| Command                                                 | Result                                                                                                     |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`                                             | ✅ 22/22                                                                                                   |
-| `pnpm typecheck`                                        | ✅ 22/22                                                                                                   |
-| `pnpm test`                                             | ✅ 67 unit tests (types 6, validation 19, env 10, security 14, database 5, auth 7, core 3, placeholders 3) |
-| `pnpm test:integration`                                 | ✅ 17 tests against Docker PostgreSQL 17 / Redis (database 9, auth 6, security 2)                          |
-| `pnpm build`                                            | ✅ 12/12                                                                                                   |
-| `pnpm db:migrate` on dev database                       | ✅ 14 tables, 1 migration                                                                                  |
-| Real `.env` through `parseServerEnv` / `parseWorkerEnv` | ✅                                                                                                         |
+| Command                                                       | Result                                                                                                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint` / `pnpm typecheck`                                | ✅ 22/22 each                                                                                                                         |
+| `pnpm test`                                                   | ✅ 180 unit tests (core 67, providers 21, validation 19, ai 15, security 14, env 11, worker 11, auth 7, types 6, database 5, queue 4) |
+| `pnpm test:integration`                                       | ✅ 34 tests; 2 live tests skipped by default                                                                                          |
+| `LEADGREP_LIVE_TESTS=1` Hacker News                           | ✅ real API, normalized posts                                                                                                         |
+| `LEADGREP_LIVE_TESTS=1` AI scoring (`gemini-3.8-flash`)       | ✅ buyer ≥ 7, unrelated ≤ 2                                                                                                           |
+| Worker end to end (test DB + Redis, test provider and scorer) | ✅ tick → dispatch → search → score → 1 lead stored, low-intent post dropped, cursor saved                                            |
+| Worker on dev `.env`, live Hacker News + Gemini               | ✅ 40 fetched, 27 dropped as low intent, 13 scored leads, run `succeeded` in 33s (~11k tokens)                                        |
+| `pnpm build`                                                  | ✅ 12/12                                                                                                                              |
+| Leftover test databases / Redis test prefixes                 | ✅ none                                                                                                                               |
 
 ### Notes
 
@@ -159,7 +108,7 @@ _Last updated: 2026-12-04_
 - Monitor de-duplication lasts until the pending dispatch job completes or fails (no TTL).
 - `failStale` and `findDue` are deliberately system-wide (maintenance/scheduler only).
 
-## Phase 4: Discovery pipeline (in progress — validation below)
+## Phase 4: Discovery pipeline (4A complete)
 
 ### Completed
 
@@ -173,13 +122,17 @@ _Last updated: 2026-12-04_
     score < 3 / `irrelevant` → store leads + advance cursor + complete the run in one transaction →
     `leads.discovered` / `monitor_run.finished` events. Transient errors retry; permanent errors and the
     last attempt fail the run with a safe message. Run metadata records rejection counts and AI token usage.
+  - `abandonRun`: marks a run failed when its job ended without finishing it (worker killed mid-search,
+    stalled job); otherwise it stayed `running` until the 6h stale-run cleanup.
 - `@leadgrep/providers`: Hacker News adapter (Algolia HN Search, phrase search, no typo tolerance,
   HTML → text, safe URLs, Zod-validated responses), labelled mock provider, `createBuiltinProviderRegistry`.
 - `@leadgrep/ai`: Gemini (`generateContent`, `responseJsonSchema`) and OpenAI (Responses API, strict
   schema, `store: false`) clients over plain `fetch`, `AIError`, scoring prompt with prompt-injection
   defences, Zod-validated assessments, `createIntentScorerFromEnv`, `describeAIConfiguration`.
-- `apps/worker`: `provider-search` processor (final-attempt aware), built-in providers, AI scorer from
-  env, `ENABLE_MOCK_PROVIDER` (refused in production), AI/mock status logged at startup.
+  Gemini 3+ is asked for `thinkingLevel: "low"`; thinking tokens count as output tokens.
+- `apps/worker`: `provider-search` processor (final-attempt aware), failure handler that abandons runs
+  whose job failed for good (BullMQ `finishedOn` set), built-in providers, AI scorer from env,
+  `ENABLE_MOCK_PROVIDER` (refused in production), AI/mock status logged at startup.
 - `@leadgrep/env`: `ENABLE_MOCK_PROVIDER` (worker), `booleanFlag` helper.
 - Docs: `docs/security.md` (AI scoring and prompt injection), `docs/development.md`, READMEs (ai, providers, worker).
 
@@ -199,14 +152,19 @@ _Last updated: 2026-12-04_
 
 ### Notes
 
-- **AI scoring has not been run against a real model yet** (no key in the local `.env`). Request and
-  response shapes are covered by mocked tests; `LEADGREP_LIVE_TESTS=1 pnpm test:integration` runs the
-  live check once `GEMINI_API_KEY` or `OPENAI_API_KEY` is set. Default model ids could not be verified
-  against provider docs: if a default is rejected, set `AI_MODEL`.
+- **Gemini verified live** with `gemini-3.8-flash`; `gemini-flash-latest` (the default) resolves to it.
+  `gemini-2.5-*` models are no longer available to new API users. OpenAI (`gpt-5.4-mini` default) has
+  not been run against the live API.
+- **Gemini thinking:** with the default (high) thinking level, one 10-post batch used 7.5k thinking tokens
+  and took 64s, past the 60s timeout, so the run failed on every attempt. With `thinkingLevel: "low"`,
+  batches take 7–11s with no thinking tokens and scores stay sensible.
+- Live scoring on the seed monitor ("alternative to", no product description): the one post asking
+  whether a tool is a good alternative scored 7; self-promotion, retrospectives and pricing curiosity
+  scored 3–5 and were kept (threshold: score < 3 or `irrelevant` is dropped). The inbox can filter by score.
+- A failed attempt discards the batches already scored in that attempt; a retry re-scores them.
 - Without an AI key, keyword-matching posts are stored unscored (`intent_score` null). Generic keywords
   (like the seed's "alternative to") then produce many low-value leads; AI scoring filters these.
-- Live check on the dev database with real Hacker News: scheduler → dispatch → provider search stored 42
-  leads (43 fetched, 1 rejected) for the seed monitor. The dev database was reset to the seeded state afterwards.
+- The dev database was reset to the seeded state after the live runs (0 leads, monitor paused).
 - At most 100 posts per provider run; if more arrive between runs, older ones are skipped (the cursor
   moves to the newest post). Shorter polling intervals reduce this.
 - `post-normalization`, `intent-scoring` and `lead-enrichment` queues exist but are unused: the pipeline
@@ -216,7 +174,6 @@ _Last updated: 2026-12-04_
 
 ## Next step
 
-1. Add an AI key and run `LEADGREP_LIVE_TESTS=1 pnpm test:integration` to verify live scoring.
-2. Phase 4B: web app (auth pages, workspace context, REST API on the core services, dashboard, projects,
+1. Phase 4B: web app (auth pages, workspace context, REST API on the core services, dashboard, projects,
    monitors, lead inbox, provider settings).
-3. Remaining providers: Reddit, X, LinkedIn (Apify), Firecrawl.
+2. Remaining providers: Reddit, X, LinkedIn (Apify), Firecrawl.

@@ -9,7 +9,11 @@ import {
   createInMemoryUnitOfWork,
   type InMemoryStore,
 } from "../testing";
-import { createDiscoveryService, type DiscoveryServiceDependencies } from "./discovery";
+import {
+  ABANDONED_RUN_MESSAGE,
+  createDiscoveryService,
+  type DiscoveryServiceDependencies,
+} from "./discovery";
 import { createMonitorService } from "./monitors";
 import { createProjectService } from "./projects";
 import { createWorkspaceService } from "./workspaces";
@@ -295,6 +299,24 @@ describe("discovery pipeline", () => {
       reason: "run_not_found",
     });
     expect(searchPosts).toHaveBeenCalledTimes(1);
+  });
+
+  it("abandons interrupted runs, but never finished ones", async () => {
+    const { service, job, run } = await setup();
+    await repositories.monitorRuns.update(workspaceId, run.id, { status: "running" });
+
+    expect(await service.abandonRun(job)).toBe(true);
+    expect(await repositories.monitorRuns.findById(workspaceId, run.id)).toMatchObject({
+      status: "failed",
+      errorMessage: ABANDONED_RUN_MESSAGE,
+      completedAt: NOW,
+    });
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "monitor_run.finished", status: "failed", runId: run.id }),
+    );
+
+    expect(await service.abandonRun(job)).toBe(false);
+    expect(await service.abandonRun({ ...job, runId: crypto.randomUUID() })).toBe(false);
   });
 
   it("ignores assessments for posts outside the batch", async () => {

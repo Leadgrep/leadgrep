@@ -25,6 +25,7 @@ import { createHealthServer } from "./health";
 import {
   createMaintenanceProcessor,
   createMonitorSchedulingProcessor,
+  createProviderSearchFailureHandler,
   createProviderSearchProcessor,
 } from "./processors";
 
@@ -144,7 +145,11 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
         ...queuePrefix,
       }),
     );
+    const onProviderSearchFailed = createProviderSearchFailureHandler({ discovery, logger });
     for (const worker of workers) {
+      if (worker.name === QUEUE_NAMES.providerSearch) {
+        worker.on("failed", (job) => void onProviderSearchFailed(job));
+      }
       worker.on("failed", (job, error) =>
         logger.error(
           {

@@ -89,3 +89,32 @@ export function createProviderSearchProcessor(deps: {
     return deps.discovery.runProviderSearch(payload, { finalAttempt: isFinalAttempt(job) });
   };
 }
+
+/**
+ * `provider-search` jobs can end for good without the processor finishing their run: the worker
+ * crashed or was killed mid-search and the job then stalled too often, or the processor threw on
+ * its last attempt. The run would stay "running" until the stale-run cleanup, so mark it failed.
+ * Failures that will be retried (`finishedOn` unset) are left alone.
+ */
+export function createProviderSearchFailureHandler(deps: {
+  discovery: Pick<DiscoveryService, "abandonRun">;
+  logger: Logger;
+}) {
+  return async (job: Pick<Job, "name" | "data" | "finishedOn"> | undefined): Promise<void> => {
+    if (!job || job.name !== JOB_NAMES.searchProvider || typeof job.finishedOn !== "number") return;
+    let payload;
+    try {
+      payload = parseJobPayload(JOB_NAMES.searchProvider, job.data);
+    } catch {
+      return; // Invalid payload: there is no run to fix.
+    }
+    try {
+      await deps.discovery.abandonRun(payload);
+    } catch (error) {
+      deps.logger.error(
+        { runId: payload.runId, err: error },
+        "Could not mark interrupted run as failed",
+      );
+    }
+  };
+}
