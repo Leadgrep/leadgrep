@@ -39,6 +39,11 @@
     },
     "clean": {
       "cache": false
+    },
+    "test:integration": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "env": ["DATABASE_URL", "REDIS_URL", "ENCRYPTION_KEY", "AUTH_SECRET"]
     }
   }
 }

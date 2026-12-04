@@ -11,13 +11,13 @@ collects qualified opportunities in a single lead inbox.
 
 ## Self-hosted vs. managed cloud
 
-|                                             | Self-hosted (this repository)  | Managed cloud |
-| ------------------------------------------- | ------------------------------ | -------------------------------- |
-| License                                     | AGPL-3.0                       | Commercial                       |
-| Infrastructure                              | You deploy it (Docker Compose) | Hosted by LeadGrep               |
-| API credentials                             | Bring your own keys            | Managed                          |
-| Core discovery, AI scoring, lead inbox      | ✅                             | ✅                               |
-| Billing, team seats, CRM/Slack integrations | —                              | ✅                               |
+|                                             | Self-hosted (this repository)  | Managed cloud      |
+| ------------------------------------------- | ------------------------------ | ------------------ |
+| License                                     | AGPL-3.0                       | Commercial         |
+| Infrastructure                              | You deploy it (Docker Compose) | Hosted by LeadGrep |
+| API credentials                             | Bring your own keys            | Managed            |
+| Core discovery, AI scoring, lead inbox      | ✅                             | ✅                 |
+| Billing, team seats, CRM/Slack integrations | —                              | ✅                 |
 
 The self-hosted product is fully functional on its own and never requires a LeadGrep subscription.
 

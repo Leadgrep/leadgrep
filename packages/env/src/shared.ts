@@ -1,0 +1,124 @@
+import { z } from "zod";
+
+export type EnvSource = Record<string, string | undefined>;
+
+/** Thrown when environment variables are missing or invalid. Never includes values. */
+export class EnvValidationError extends Error {
+  readonly issues: { variable: string; message: string }[];
+
+  constructor(target: string, issues: { variable: string; message: string }[]) {
+    super(
+      `Invalid ${target} environment configuration:\n` +
+        issues.map((issue) => `  - ${issue.variable}: ${issue.message}`).join("\n") +
+        "\nSee .env.example for documentation.",
+    );
+    this.name = "EnvValidationError";
+    this.issues = issues;
+  }
+}
+
+/** `KEY=` in a .env file yields "", which should behave like an unset variable. */
+const blankToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
+export const optionalString = z.preprocess(blankToUndefined, z.string().trim().optional());
+
+export const requiredString = (message: string) =>
+  z.preprocess(blankToUndefined, z.string({ error: message }).trim().min(1, message));
+
+export const urlWithProtocol = (protocols: RegExp, message: string) =>
+  z.preprocess(blankToUndefined, z.url({ protocol: protocols, error: message }));
+
+export const nodeEnv = z
+  .preprocess(blankToUndefined, z.enum(["development", "test", "production"]).optional())
+  .transform((value) => value ?? "development");
+
+export const logLevel = z
+  .preprocess(
+    blankToUndefined,
+    z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+  )
+  .transform((value) => value ?? "info");
+
+export const databaseUrl = urlWithProtocol(
+  /^postgres(ql)?$/,
+  "must be a postgres:// or postgresql:// connection string",
+);
+
+export const redisUrl = urlWithProtocol(/^rediss?$/, "must be a redis:// or rediss:// URL");
+
+/** 32-byte key, base64 encoded — required for AES-256-GCM credential encryption. */
+export const encryptionKey = z.preprocess(
+  blankToUndefined,
+  z
+    .string({
+      error:
+        "is required (generate one with: node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\")",
+    })
+    .trim()
+    .refine(
+      (value) => /^[A-Za-z0-9+/]+={0,2}$/.test(value) && Buffer.from(value, "base64").length === 32,
+      "must be exactly 32 bytes encoded as base64",
+    ),
+);
+
+export const aiConfig = {
+  AI_PROVIDER: z
+    .preprocess(blankToUndefined, z.enum(["gemini", "openai"]).optional())
+    .transform((value) => value ?? "gemini"),
+  AI_MODEL: optionalString,
+  GEMINI_API_KEY: optionalString,
+  OPENAI_API_KEY: optionalString,
+};
+
+/** Source provider credentials. All optional: users enable only what they configure. */
+export const providerConfig = {
+  REDDIT_CLIENT_ID: optionalString,
+  REDDIT_CLIENT_SECRET: optionalString,
+  REDDIT_USER_AGENT: optionalString,
+  TWITTER_API_PROVIDER: z
+    .preprocess(blankToUndefined, z.enum(["twitterapi", "socialdata"]).optional())
+    .transform((value) => value ?? "twitterapi"),
+  TWITTER_API_KEY: optionalString,
+  APIFY_API_TOKEN: optionalString,
+  APIFY_LINKEDIN_ACTOR_ID: optionalString,
+  FIRECRAWL_API_KEY: optionalString,
+};
+
+const SECRET_NAME = /(SECRET|PASSWORD|TOKEN|PRIVATE|API_KEY|ENCRYPTION|DATABASE_URL|REDIS_URL)/;
+
+/** Server secrets must never be exposed to the browser via the NEXT_PUBLIC_ prefix. */
+export function findPublicSecrets(source: EnvSource): string[] {
+  return Object.keys(source).filter(
+    (key) => key.startsWith("NEXT_PUBLIC_") && SECRET_NAME.test(key.slice("NEXT_PUBLIC_".length)),
+  );
+}
+
+export function parseWith<T extends z.ZodType>(
+  schema: T,
+  source: EnvSource,
+  target: string,
+): z.infer<T> {
+  const publicSecrets = findPublicSecrets(source);
+  if (publicSecrets.length > 0) {
+    throw new EnvValidationError(
+      target,
+      publicSecrets.map((variable) => ({
+        variable,
+        message: "looks like a secret but uses the browser-exposed NEXT_PUBLIC_ prefix",
+      })),
+    );
+  }
+
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    throw new EnvValidationError(
+      target,
+      result.error.issues.map((issue) => ({
+        variable: issue.path.join(".") || "(root)",
+        message: issue.message,
+      })),
+    );
+  }
+  return result.data;
+}

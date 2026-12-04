@@ -1,8 +1,17 @@
 # @leadgrep/types
 
-Shared domain types for LeadGrep (projects, monitors, leads, providers, AI).
+Shared domain types and enumerations: projects, monitors, leads, providers (including the `SocialProvider` contract and `NormalizedPost`), AI intent results and workspaces.
 
-> Status: scaffold only — implementation lands in a later phase. See `docs/implementation-status.md`.
+Enumeration constants (`LEAD_STATUSES`, `INTENT_CATEGORIES`, `WORKSPACE_ROLES`, …) are the single source of truth: the database enums and Zod schemas are generated from them.
 
-Public API is exported exclusively from `src/index.ts` and compiled to `dist/`.
-This package must not import Next.js, React, or anything from `apps/*`.
+## Usage
+
+```ts
+import { LEAD_STATUSES, type Lead, type SocialProvider } from "@leadgrep/types";
+```
+
+## Rules
+
+- Public API is exported only from `src/index.ts` and compiled to `dist/`.
+- Must not import Next.js, React, or anything from `apps/*`.
+- `pnpm test` runs unit tests; `pnpm test:integration` runs `*.integration.test.ts` against Docker services.

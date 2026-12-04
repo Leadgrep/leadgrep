@@ -245,9 +245,6 @@ importers:
       '@leadgrep/database':
         specifier: workspace:*
         version: link:../database
-      '@leadgrep/security':
-        specifier: workspace:*
-        version: link:../security
       '@leadgrep/types':
         specifier: workspace:*
         version: link:../types
@@ -298,6 +295,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 9.39.5(jiti@2.7.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   packages/core:
     dependencies:
@@ -472,6 +472,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 9.39.5(jiti@2.7.0)
+      ioredis:
+        specifier: ^6.1.1
+        version: 6.1.1
       rimraf:
         specifier: 'catalog:'
         version: 6.1.4

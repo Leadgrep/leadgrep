@@ -1,5 +1,40 @@
 /**
- * @leadgrep/database — public entry point.
- * Only symbols exported from this file are part of the package's public API.
+ * @leadgrep/database — PostgreSQL schema (Drizzle ORM), connection and migrations.
+ * Repositories are added in a later phase.
  */
-export const PACKAGE_NAME = "@leadgrep/database" as const;
+export {
+  createDatabase,
+  schema,
+  type CreateDatabaseOptions,
+  type Database,
+  type DatabaseConnection,
+  type DatabaseExecutor,
+} from "./client";
+export { MIGRATIONS_FOLDER, runMigrations } from "./migrate";
+export * from "./relations";
+export * from "./schema";
+
+// Query helpers re-exported so consumers share this package's drizzle-orm instance.
+export {
+  and,
+  asc,
+  between,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  not,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";

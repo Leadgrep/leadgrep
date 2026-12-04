@@ -11,11 +11,13 @@
     "./tsconfig/node.json": "./tsconfig/node.json",
     "./tsconfig/nextjs.json": "./tsconfig/nextjs.json",
     "./eslint/base": "./eslint/base.js",
-    "./eslint/next": "./eslint/next.js"
+    "./eslint/next": "./eslint/next.js",
+    "./vitest": "./vitest/index.js"
   },
   "files": [
     "tsconfig",
-    "eslint"
+    "eslint",
+    "vitest"
   ],
   "dependencies": {
     "@eslint/js": "catalog:",
@@ -25,9 +27,11 @@
     "eslint-config-next": "16.4.6"
   },
   "peerDependencies": {
-    "eslint": "^9.39.0"
+    "eslint": "^9.39.0",
+    "vitest": "^5.0.0"
   },
   "devDependencies": {
-    "eslint": "catalog:"
+    "eslint": "catalog:",
+    "vitest": "catalog:"
   }
 }

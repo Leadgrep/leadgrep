@@ -1,8 +1,19 @@
 # @leadgrep/validation
 
-Zod schemas for validating LeadGrep inputs.
+Zod 4 schemas for every external input: projects, monitors, lead updates and inbox queries, provider connections, workspaces and user settings.
 
-> Status: scaffold only — implementation lands in a later phase. See `docs/implementation-status.md`.
+Create schemas apply defaults; update schemas are partial and never inject defaults, so a PATCH cannot reset fields it did not send. Lists are trimmed and de-duplicated, websites must be http(s), provider ids are slug-validated.
 
-Public API is exported exclusively from `src/index.ts` and compiled to `dist/`.
-This package must not import Next.js, React, or anything from `apps/*`.
+## Usage
+
+```ts
+import { createMonitorSchema, leadListQuerySchema } from "@leadgrep/validation";
+
+const input = createMonitorSchema.parse(body);
+```
+
+## Rules
+
+- Public API is exported only from `src/index.ts` and compiled to `dist/`.
+- Must not import Next.js, React, or anything from `apps/*`.
+- `pnpm test` runs unit tests; `pnpm test:integration` runs `*.integration.test.ts` against Docker services.

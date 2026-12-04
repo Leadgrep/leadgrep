@@ -1,5 +1,8 @@
 /**
- * @leadgrep/env — public entry point.
- * Only symbols exported from this file are part of the package's public API.
+ * @leadgrep/env — validated environment configuration.
+ * Separate schemas for the web server, the worker and the browser.
  */
-export const PACKAGE_NAME = "@leadgrep/env" as const;
+export { clientEnvSchema, parseClientEnv, type ClientEnv } from "./client";
+export { getServerEnv, parseServerEnv, serverEnvSchema, type ServerEnv } from "./server";
+export { EnvValidationError, findPublicSecrets, type EnvSource } from "./shared";
+export { getWorkerEnv, parseWorkerEnv, workerEnvSchema, type WorkerEnv } from "./worker";

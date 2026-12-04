@@ -18,6 +18,10 @@ pnpm install
 pnpm dev
 ```
 
+If PostgreSQL is already installed locally and using port 5432, set `POSTGRES_PORT` in `.env` to a
+free port (e.g. `5434`) and use the same port in `DATABASE_URL`. `REDIS_PORT` works the same way.
+Check health with `docker compose -f docker-compose.dev.yml ps`.
+
 `pnpm dev` first builds every shared package (`^build`), then runs `next dev` (Turbopack)
 for `apps/web`, `tsx watch` for `apps/worker`, and `tsdown --watch` for each package.
 

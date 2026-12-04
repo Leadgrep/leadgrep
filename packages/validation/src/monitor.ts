@@ -1,0 +1,57 @@
+import { POLLING_INTERVALS_MINUTES } from "@leadgrep/types";
+import { z } from "zod";
+import { idSchema, nullableText, providerIdSchema, stringList } from "./common";
+
+const keywordList = stringList({ maxItems: 50, maxLength: 100 });
+
+export const pollingIntervalSchema = z.literal(POLLING_INTERVALS_MINUTES, {
+  error: `Polling interval must be one of: ${POLLING_INTERVALS_MINUTES.join(", ")} minutes`,
+});
+
+export const platformsSchema = z
+  .array(providerIdSchema)
+  .min(1, "Select at least one provider")
+  .max(20)
+  .transform((ids) => [...new Set(ids)]);
+
+const monitorFields = {
+  name: z.string().trim().min(1, "Name is required").max(120),
+  description: nullableText(2000),
+  keywords: keywordList,
+  excludedKeywords: keywordList,
+  booleanQuery: nullableText(500),
+  platforms: platformsSchema,
+  pollingIntervalMinutes: pollingIntervalSchema,
+  isActive: z.boolean(),
+};
+
+const hasSearchTerms = (value: { keywords?: string[]; booleanQuery?: string | null }) =>
+  (value.keywords?.length ?? 0) > 0 || Boolean(value.booleanQuery);
+
+export const createMonitorSchema = z
+  .object({
+    ...monitorFields,
+    projectId: idSchema,
+    description: monitorFields.description.default(null),
+    keywords: monitorFields.keywords.default([]),
+    excludedKeywords: monitorFields.excludedKeywords.default([]),
+    booleanQuery: monitorFields.booleanQuery.default(null),
+    pollingIntervalMinutes: monitorFields.pollingIntervalMinutes.default(60),
+    isActive: monitorFields.isActive.default(true),
+  })
+  .refine(hasSearchTerms, {
+    message: "Add at least one keyword or a boolean query",
+    path: ["keywords"],
+  });
+
+/**
+ * Partial update. Whether the merged monitor still has search terms is checked by
+ * the core use case, which knows the stored values.
+ */
+export const updateMonitorSchema = z
+  .object(monitorFields)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, "No fields to update");
+
+export type CreateMonitorInput = z.infer<typeof createMonitorSchema>;
+export type UpdateMonitorInput = z.infer<typeof updateMonitorSchema>;

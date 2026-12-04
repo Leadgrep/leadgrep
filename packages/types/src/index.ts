@@ -1,5 +1,11 @@
 /**
- * @leadgrep/types — public entry point.
+ * @leadgrep/types — shared domain types and enumerations.
  * Only symbols exported from this file are part of the package's public API.
  */
-export const PACKAGE_NAME = "@leadgrep/types" as const;
+export * from "./ai";
+export * from "./common";
+export * from "./lead";
+export * from "./monitor";
+export * from "./project";
+export * from "./provider";
+export * from "./workspace";
