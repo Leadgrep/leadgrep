@@ -1,10 +1,16 @@
 import type { AddressInfo } from "node:net";
-import { createIntentScorerFromEnv, describeAIConfiguration } from "@leadgrep/ai";
+import {
+  createAIServiceFactory,
+  createServerAIServices,
+  describeAIConfiguration,
+} from "@leadgrep/ai";
 import {
   createCredentialResolver,
   createDiscoveryService,
   createSchedulingService,
-  type IntentScorer,
+  createWorkspaceAIService,
+  type AIResolver,
+  type AIServiceFactory,
   type Logger,
 } from "@leadgrep/core";
 import { createDatabase, createRepositories, createUnitOfWork, sql } from "@leadgrep/database";
@@ -54,8 +60,13 @@ export interface StartWorkerOptions {
   logger: Logger;
   /** Source providers. Default: the built-in registry (plus the mock when enabled). */
   providers?: ProviderRegistry;
-  /** Intent scorer. Default: from AI_* environment variables; `null` disables scoring. */
-  scorer?: IntentScorer | null;
+  /**
+   * AI per workspace. Default: the workspace's own key, else the AI_* environment's;
+   * `null` disables scoring.
+   */
+  ai?: AIResolver | null;
+  /** Builds AI clients for a key. Default: the real Gemini/OpenAI adapters. */
+  aiFactory?: AIServiceFactory;
   /** Redis key prefix override (tests). */
   queuePrefix?: string;
   /** Scheduler tick interval override (tests). */
@@ -85,8 +96,17 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
   const providers =
     options.providers ?? createBuiltinProviderRegistry({ enableMock: env.ENABLE_MOCK_PROVIDER });
   const credentials = createCredentialResolver({ repositories, cipher });
-  const scorer =
-    options.scorer === undefined ? createIntentScorerFromEnv(env) : (options.scorer ?? undefined);
+  const aiFactory = options.aiFactory ?? createAIServiceFactory();
+  const ai =
+    options.ai === undefined
+      ? createWorkspaceAIService({
+          repositories,
+          cipher,
+          factory: aiFactory,
+          server: createServerAIServices(env, aiFactory),
+          logger,
+        }).resolver
+      : (options.ai ?? undefined);
 
   const scheduling = createSchedulingService({
     repositories,
@@ -100,7 +120,7 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
     unitOfWork: createUnitOfWork(database.db),
     providers,
     credentials,
-    scorer,
+    ai,
     logger,
   });
 
@@ -185,14 +205,19 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
     },
     "Worker ready",
   );
-  const ai = describeAIConfiguration(env);
-  if (!scorer) {
-    logger.warn(
-      { provider: ai.provider, reason: ai.configured ? "disabled" : ai.reason },
-      "AI scoring disabled: matching posts are stored as unscored leads",
+  const serverAIStatus = describeAIConfiguration(env);
+  if (!ai) {
+    logger.warn({}, "AI scoring disabled: matching posts are stored as unscored leads");
+  } else if (serverAIStatus.configured) {
+    logger.info(
+      { provider: serverAIStatus.provider, model: serverAIStatus.model },
+      "AI intent scoring enabled (server key; workspaces may use their own)",
     );
-  } else if (ai.configured) {
-    logger.info({ provider: ai.provider, model: ai.model }, "AI intent scoring enabled");
+  } else {
+    logger.warn(
+      { provider: serverAIStatus.provider, reason: serverAIStatus.reason },
+      "No server AI key: only workspaces with their own AI key get scored leads",
+    );
   }
   if (providers.has("mock")) {
     logger.warn({}, "Mock provider enabled: it generates FAKE posts labelled [MOCK DATA]");

@@ -2,6 +2,7 @@ import type { AIProviderId } from "@leadgrep/types";
 import { createGeminiClient } from "./providers/gemini";
 import { createOpenAIClient } from "./providers/openai";
 import type { StructuredGenerationClient } from "./providers/client";
+import { createReplyGenerator, type ReplyGenerator } from "./replies/reply-generator";
 import { createIntentScorer, type IntentScorer } from "./scoring/intent-scorer";
 
 /**
@@ -61,4 +62,96 @@ export function createIntentScorerFromEnv(
 ): IntentScorer | undefined {
   const client = createGenerationClientFromEnv(env, options);
   return client ? createIntentScorer(client) : undefined;
+}
+
+/** Reply drafting for the configured provider, or `undefined` when no API key is set. */
+export function createReplyGeneratorFromEnv(
+  env: AIEnvironment,
+  options: { fetch?: typeof fetch; timeoutMs?: number } = {},
+): ReplyGenerator | undefined {
+  const client = createGenerationClientFromEnv(env, options);
+  return client ? createReplyGenerator(client) : undefined;
+}
+
+export interface AIServiceFactoryOptions {
+  fetch?: typeof fetch;
+  /** Timeout for scoring and reply requests. Default: the client's (60 s). */
+  timeoutMs?: number;
+  /** Timeout for the key check when a key is saved. Default 20 s. */
+  verifyTimeoutMs?: number;
+}
+
+/** Settings for one AI account. Structurally compatible with `AISettings` in @leadgrep/core. */
+export interface AIKeySettings {
+  provider: AIProviderId;
+  apiKey: string;
+  /** Null: the provider's default model. */
+  model: string | null;
+}
+
+const KEY_CHECK_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["ok"],
+  properties: { ok: { type: "boolean" } },
+} as const;
+
+/**
+ * Builds scoring and reply services for any key (a workspace's own or the server's). Structurally
+ * compatible with `AIServiceFactory` in @leadgrep/core.
+ */
+export function createAIServiceFactory(options: AIServiceFactoryOptions = {}) {
+  function client(settings: AIKeySettings, timeoutMs: number | undefined) {
+    const config = {
+      apiKey: settings.apiKey,
+      model: settings.model ?? DEFAULT_AI_MODELS[settings.provider],
+      timeoutMs,
+      fetch: options.fetch,
+    };
+    return settings.provider === "gemini" ? createGeminiClient(config) : createOpenAIClient(config);
+  }
+
+  return {
+    create(settings: AIKeySettings) {
+      const generation = client(settings, options.timeoutMs);
+      return {
+        provider: generation.provider,
+        model: generation.model,
+        scorer: createIntentScorer(generation),
+        replies: createReplyGenerator(generation),
+      };
+    },
+
+    /**
+     * Checks a key and model with the smallest structured request (a few dozen tokens). Throws an
+     * `AIError` when the provider rejects the key, does not know the model or cannot be reached.
+     */
+    async verify(settings: AIKeySettings): Promise<void> {
+      await client(settings, options.verifyTimeoutMs ?? 20_000).generateJson({
+        system: "You are a connectivity check. Answer with the requested JSON only.",
+        user: 'Return {"ok": true}.',
+        schema: KEY_CHECK_SCHEMA,
+        schemaName: "key_check",
+      });
+    },
+
+    defaultModel(provider: AIProviderId): string {
+      return DEFAULT_AI_MODELS[provider];
+    },
+  };
+}
+
+export type AIServiceFactory = ReturnType<typeof createAIServiceFactory>;
+
+/** AI services for the deployment-wide key in the environment, or `undefined` without one. */
+export function createServerAIServices<T>(
+  env: AIEnvironment,
+  factory: { create(settings: AIKeySettings): T },
+): (T & { source: "server" }) | undefined {
+  const apiKey = apiKeyFor(env);
+  if (!apiKey) return undefined;
+  return {
+    ...factory.create({ provider: env.AI_PROVIDER, apiKey, model: env.AI_MODEL || null }),
+    source: "server" as const,
+  };
 }

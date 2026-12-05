@@ -18,22 +18,23 @@ recorded in `drizzle.__drizzle_migrations` and applied inside a transaction, so 
 
 ## Tables
 
-| Table                  | Purpose                                                          |
-| ---------------------- | ---------------------------------------------------------------- |
-| `users`                | Accounts (Better Auth `user` model)                              |
-| `sessions`             | Login sessions (Better Auth)                                     |
-| `accounts`             | Credential/OAuth accounts; holds the password hash (Better Auth) |
-| `verifications`        | One-time tokens (Better Auth)                                    |
-| `workspaces`           | Tenants; every piece of product data belongs to one              |
-| `workspace_members`    | User ↔ workspace with role `owner` / `admin` / `member`          |
-| `user_settings`        | Per-user, per-workspace timezone and preferences                 |
-| `projects`             | Products the user finds leads for (AI scoring context)           |
-| `monitors`             | Saved searches: keywords, providers, polling interval            |
-| `monitor_runs`         | One execution of a monitor against one provider, with counters   |
-| `discovery_cursors`    | Incremental-sync position per monitor + provider                 |
-| `leads`                | Discovered posts with AI intent analysis and pipeline status     |
-| `lead_events`          | Lead history (created, status changes, replies, enrichment)      |
-| `provider_credentials` | Per-workspace provider API keys, **encrypted** (AES-256-GCM)     |
+| Table                   | Purpose                                                          |
+| ----------------------- | ---------------------------------------------------------------- |
+| `users`                 | Accounts (Better Auth `user` model)                              |
+| `sessions`              | Login sessions (Better Auth)                                     |
+| `accounts`              | Credential/OAuth accounts; holds the password hash (Better Auth) |
+| `verifications`         | One-time tokens (Better Auth)                                    |
+| `workspaces`            | Tenants; every piece of product data belongs to one              |
+| `workspace_members`     | User ↔ workspace with role `owner` / `admin` / `member`          |
+| `user_settings`         | Per-user, per-workspace timezone and preferences                 |
+| `projects`              | Products the user finds leads for (AI scoring context)           |
+| `monitors`              | Saved searches: keywords, providers, polling interval            |
+| `monitor_runs`          | One execution of a monitor against one provider, with counters   |
+| `discovery_cursors`     | Incremental-sync position per monitor + provider                 |
+| `leads`                 | Discovered posts with AI intent analysis and pipeline status     |
+| `lead_events`           | Lead history (created, status changes, replies, enrichment)      |
+| `provider_credentials`  | Per-workspace provider API keys, **encrypted** (AES-256-GCM)     |
+| `workspace_ai_settings` | Per-workspace AI provider, model and API key, **encrypted**      |
 
 ## Design decisions
 

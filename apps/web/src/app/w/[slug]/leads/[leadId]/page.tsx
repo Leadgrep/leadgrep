@@ -1,3 +1,4 @@
+import type { LeadEvent } from "@leadgrep/types";
 import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -5,6 +6,7 @@ import { LocalTime } from "@/components/app/local-time";
 import { PageHeader } from "@/components/app/page-header";
 import { ScoreBadge } from "@/components/app/score-badge";
 import { LeadStatusSelect } from "@/components/leads/lead-status-select";
+import { ReplyDraft } from "@/components/leads/reply-draft";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,10 +18,11 @@ export const metadata: Metadata = { title: "Lead" };
 export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[leadId]">) {
   const { slug, leadId } = await params;
   const { workspace, services, can } = await requireWorkspace(slug);
-  const [lead, history] = await loadOrNotFound(leadId, () =>
+  const [lead, history, aiConfigured] = await loadOrNotFound(leadId, () =>
     Promise.all([
       services.leads.getLead(workspace.id, leadId),
       services.leads.getLeadHistory(workspace.id, leadId),
+      services.leads.canGenerateReplies(workspace.id),
     ]),
   );
   const storyTitle = typeof lead.metadata.storyTitle === "string" ? lead.metadata.storyTitle : null;
@@ -51,17 +54,35 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
       />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Post</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {/* Plain text rendering: post content is untrusted and never interpreted as HTML. */}
-            <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-              {lead.content}
-            </p>
-          </CardContent>
-        </Card>
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Post</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {/* Plain text rendering: post content is untrusted and never interpreted as HTML. */}
+              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
+                {lead.content}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Suggested reply</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ReplyDraft
+                workspaceId={workspace.id}
+                leadId={lead.id}
+                reply={lead.suggestedReply}
+                canDraft={can("leads:write")}
+                aiConfigured={aiConfigured}
+                settingsHref={`/w/${slug}/settings`}
+              />
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="space-y-6">
           <Card>
@@ -75,9 +96,24 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
                   : "Not scored: AI scoring was not configured when this lead was found."}
               </CardDescription>
             </CardHeader>
-            {lead.intentReason || lead.buyingSignals.length > 0 ? (
+            {lead.intentReason ||
+            lead.painPointSummary ||
+            lead.relevanceSummary ||
+            lead.buyingSignals.length > 0 ? (
               <CardContent className="space-y-3 text-sm">
                 {lead.intentReason ? <p>{lead.intentReason}</p> : null}
+                {lead.painPointSummary ? (
+                  <p>
+                    <span className="font-medium">Problem: </span>
+                    {lead.painPointSummary}
+                  </p>
+                ) : null}
+                {lead.relevanceSummary ? (
+                  <p>
+                    <span className="font-medium">Why it fits: </span>
+                    {lead.relevanceSummary}
+                  </p>
+                ) : null}
                 {lead.buyingSignals.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {lead.buyingSignals.map((signal) => (
@@ -121,21 +157,15 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
                   <span>Discovered</span>
                   <LocalTime value={lead.discoveredAt} mode="relative" />
                 </li>
-                {history
-                  .filter((event) => event.eventType === "status_changed")
-                  .map((event) => {
-                    const to = event.metadata.to;
-                    const label =
-                      typeof to === "string" && to in LEAD_STATUS_LABELS
-                        ? LEAD_STATUS_LABELS[to as keyof typeof LEAD_STATUS_LABELS]
-                        : String(to);
-                    return (
-                      <li key={event.id} className="flex justify-between gap-2">
-                        <span>Marked {label.toLowerCase()}</span>
-                        <LocalTime value={event.createdAt} mode="relative" />
-                      </li>
-                    );
-                  })}
+                {history.map((event) => {
+                  const label = describeEvent(event);
+                  return label ? (
+                    <li key={event.id} className="flex justify-between gap-2">
+                      <span>{label}</span>
+                      <LocalTime value={event.createdAt} mode="relative" />
+                    </li>
+                  ) : null;
+                })}
               </ul>
             </CardContent>
           </Card>
@@ -143,4 +173,16 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
       </div>
     </>
   );
+}
+
+/** History line for an event, or null for events not shown (e.g. "created", shown as Discovered). */
+function describeEvent(event: LeadEvent): string | null {
+  if (event.eventType === "reply_generated") return "Reply drafted";
+  if (event.eventType !== "status_changed") return null;
+  const to = event.metadata.to;
+  const label =
+    typeof to === "string" && to in LEAD_STATUS_LABELS
+      ? LEAD_STATUS_LABELS[to as keyof typeof LEAD_STATUS_LABELS]
+      : String(to);
+  return `Marked ${label.toLowerCase()}`;
 }

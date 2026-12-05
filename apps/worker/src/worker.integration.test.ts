@@ -1,8 +1,11 @@
 import {
   createMonitorService,
   createProjectService,
+  createWorkspaceAIService,
   createWorkspaceService,
   noopLogger,
+  type AIServiceFactory,
+  type AISettings,
   type IntentScorer,
 } from "@leadgrep/core";
 import { createRepositories, users } from "@leadgrep/database";
@@ -14,6 +17,7 @@ import {
   type LeadGrepQueues,
   type RedisConnection,
 } from "@leadgrep/queue";
+import { createCredentialCipher } from "@leadgrep/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startWorker, type RunningWorker } from "./worker";
 
@@ -81,6 +85,22 @@ const canRun = Boolean(
   process.env.DATABASE_URL && process.env.REDIS_URL && process.env.ENCRYPTION_KEY,
 );
 
+/** Records which keys the worker builds AI clients for; every client uses `testScorer`. */
+const aiKeysUsed: AISettings[] = [];
+const testAIFactory: AIServiceFactory = {
+  create(settings) {
+    aiKeysUsed.push(settings);
+    return {
+      provider: settings.provider,
+      model: settings.model ?? "test-default",
+      scorer: testScorer,
+      replies: { generateReply: async () => ({ reply: "unused", model: "test" }) },
+    };
+  },
+  verify: async () => undefined,
+  defaultModel: () => "test-default",
+};
+
 describe.skipIf(!canRun)("worker (integration)", () => {
   const prefix = `leadgrep-test-${crypto.randomUUID().slice(0, 8)}`;
   let testDb: TestDatabase;
@@ -103,7 +123,8 @@ describe.skipIf(!canRun)("worker (integration)", () => {
       },
       logger: noopLogger,
       providers: new ProviderRegistry().register(testProvider),
-      scorer: testScorer,
+      // No server AI key in `env`: leads only get scores through the workspace's own key.
+      aiFactory: testAIFactory,
       queuePrefix: prefix,
       monitorTickEveryMs: 500,
     });
@@ -142,6 +163,12 @@ describe.skipIf(!canRun)("worker (integration)", () => {
     const workspace = await createWorkspaceService({ repositories }).createWorkspace(user!.id, {
       name: "Worker test",
     });
+    // The workspace's own AI key, stored encrypted exactly as the web app does.
+    await createWorkspaceAIService({
+      repositories,
+      cipher: createCredentialCipher(process.env.ENCRYPTION_KEY!),
+      factory: testAIFactory,
+    }).saveKey(workspace.id, { provider: "openai", apiKey: "sk-workspace-test-key" });
     const project = await createProjectService({ repositories }).createProject(workspace.id, {
       name: "Product",
       keywords: ["crm"],
@@ -172,6 +199,13 @@ describe.skipIf(!canRun)("worker (integration)", () => {
       postsFetched: 2,
       postsFiltered: 1,
       leadsCreated: 1,
+      metadata: { ai: { provider: "openai", model: "test-default", keySource: "workspace" } },
+    });
+    // The worker decrypted the workspace's key from PostgreSQL.
+    expect(aiKeysUsed).toContainEqual({
+      provider: "openai",
+      apiKey: "sk-workspace-test-key",
+      model: null,
     });
 
     const leads = await repositories.leads.list(workspace.id, {}, "score", {

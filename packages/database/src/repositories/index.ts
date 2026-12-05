@@ -10,6 +10,7 @@ import {
   createMonitorRunRepository,
 } from "./runs-and-events";
 import { createStatisticsRepository } from "./statistics";
+import { createWorkspaceAISettingsRepository } from "./workspace-ai-settings";
 import { createWorkspaceRepository } from "./workspaces";
 
 /** All PostgreSQL repositories bound to a database connection or transaction. */
@@ -23,6 +24,7 @@ export function createRepositories(db: DatabaseExecutor): Repositories {
     leads: createLeadRepository(db),
     leadEvents: createLeadEventRepository(db),
     providerCredentials: createProviderCredentialRepository(db),
+    workspaceAISettings: createWorkspaceAISettingsRepository(db),
     statistics: createStatisticsRepository(db),
   };
 }
@@ -43,5 +45,6 @@ export {
   createProjectRepository,
   createProviderCredentialRepository,
   createStatisticsRepository,
+  createWorkspaceAISettingsRepository,
   createWorkspaceRepository,
 };

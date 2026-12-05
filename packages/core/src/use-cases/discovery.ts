@@ -15,12 +15,14 @@ import {
 import { addMinutes } from "../domain/monitor-schedule";
 import { filterPosts } from "../domain/post-filter";
 import { noopEventPublisher, type EventPublisher } from "../events/domain-events";
+import { InvalidStateError } from "../errors";
 import type { NewLead, Repositories, UnitOfWork } from "../interfaces/repositories";
 import {
   noopLogger,
   systemClock,
   type Clock,
   type CredentialResolver,
+  type AIResolver,
   type IntentScorer,
   type Logger,
   type ProviderLookup,
@@ -49,8 +51,11 @@ export interface DiscoveryServiceDependencies {
   unitOfWork: UnitOfWork;
   providers: ProviderLookup;
   credentials: CredentialResolver;
-  /** Without a scorer (no AI key configured) matching posts are stored unscored. */
-  scorer?: IntentScorer;
+  /**
+   * AI for each run's workspace (its own key, else the server's). Without one, matching posts are
+   * stored unscored.
+   */
+  ai?: AIResolver;
   clock?: Clock;
   events?: EventPublisher;
   logger?: Logger;
@@ -131,13 +136,17 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
     minLeadScore: deps.options?.minLeadScore ?? 3,
   };
 
-  async function score(context: ScoringContext, posts: NormalizedPost[]) {
+  async function score(
+    scorer: IntentScorer | undefined,
+    context: ScoringContext,
+    posts: NormalizedPost[],
+  ) {
     const assessments = new Map<string, IntentAssessment>();
     let usage: AITokenUsage | undefined;
-    if (!deps.scorer) return { assessments, usage };
+    if (!scorer) return { assessments, usage };
     for (let index = 0; index < posts.length; index += options.scoringBatchSize) {
       const batch = posts.slice(index, index + options.scoringBatchSize);
-      const result = await deps.scorer.scorePosts(context, batch);
+      const result = await scorer.scorePosts(context, batch);
       usage = addUsage(usage, result.usage);
       const wanted = new Set(batch.map((post) => post.externalId));
       for (const assessment of result.assessments) {
@@ -146,6 +155,16 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
       }
     }
     return { assessments, usage };
+  }
+
+  /** A stored key that cannot be used (e.g. undecryptable) fails the run with a clear message. */
+  async function resolveAI(workspaceId: string) {
+    try {
+      return await deps.ai?.resolve(workspaceId);
+    } catch (error) {
+      if (error instanceof InvalidStateError) throw new PermanentDiscoveryError(error.message);
+      throw error;
+    }
   }
 
   async function finish(run: MonitorRun, status: "succeeded" | "failed", leadsCreated = 0) {
@@ -252,7 +271,8 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
         );
         const fresh = filtered.accepted.filter((post) => !known.has(post.externalId));
 
-        const { assessments, usage } = await score(project, fresh);
+        const ai = await resolveAI(job.workspaceId);
+        const { assessments, usage } = await score(ai?.scorer, project, fresh);
         let lowIntent = 0;
         const newLeads: NewLead[] = [];
         for (const post of fresh) {
@@ -301,7 +321,8 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
             ).length,
             lowIntent,
           },
-          scored: Boolean(deps.scorer),
+          scored: Boolean(ai),
+          ...(ai ? { ai: { provider: ai.provider, model: ai.model, keySource: ai.source } } : {}),
           ...(usage ? { aiUsage: { ...usage } } : {}),
         };
 

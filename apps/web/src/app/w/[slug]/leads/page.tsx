@@ -1,4 +1,5 @@
 import { LEAD_SORT_FIELDS, LEAD_STATUSES, type Lead } from "@leadgrep/types";
+import { MessageSquareText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { selectClassName } from "@/components/app/field";
@@ -187,6 +188,12 @@ function LeadRow({ lead, href }: { lead: Lead; href: string }) {
               <span>{INTENT_CATEGORY_LABELS[lead.intentCategory]}</span>
             ) : null}
             <Badge variant="outline">{LEAD_STATUS_LABELS[lead.status]}</Badge>
+            {lead.suggestedReply ? (
+              <span className="inline-flex items-center gap-1">
+                <MessageSquareText className="size-3.5" aria-hidden />
+                Reply drafted
+              </span>
+            ) : null}
           </div>
         </div>
       </Link>

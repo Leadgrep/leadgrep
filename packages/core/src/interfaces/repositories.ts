@@ -1,4 +1,5 @@
 import type {
+  AIProviderId,
   DiscoveryCursor,
   Id,
   JsonObject,
@@ -20,6 +21,7 @@ import type {
   ProviderCredentialStatus,
   ProviderId,
   Workspace,
+  WorkspaceAISettingsRecord,
 } from "@leadgrep/types";
 import type { CreateProjectData, UpdateProjectData } from "@leadgrep/validation";
 
@@ -203,6 +205,20 @@ export interface ProviderCredentialRepository {
   delete(workspaceId: Id, provider: ProviderId): Promise<boolean>;
 }
 
+/** At most one AI key per workspace. */
+export interface WorkspaceAISettingsRepository {
+  find(workspaceId: Id): Promise<WorkspaceAISettingsRecord | null>;
+  /** Creates or replaces the workspace's AI key. `encryptedApiKey` must already be encrypted. */
+  upsert(record: {
+    workspaceId: Id;
+    provider: AIProviderId;
+    model: string | null;
+    encryptedApiKey: string;
+    verifiedAt: Date;
+  }): Promise<WorkspaceAISettingsRecord>;
+  delete(workspaceId: Id): Promise<boolean>;
+}
+
 export interface LeadStatistics {
   totalLeads: number;
   highIntentLeads: number;
@@ -229,6 +245,7 @@ export interface Repositories {
   leads: LeadRepository;
   leadEvents: LeadEventRepository;
   providerCredentials: ProviderCredentialRepository;
+  workspaceAISettings: WorkspaceAISettingsRepository;
   statistics: StatisticsRepository;
 }
 

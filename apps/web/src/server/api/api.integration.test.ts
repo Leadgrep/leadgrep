@@ -1,13 +1,16 @@
 import { randomBytes } from "node:crypto";
-import { noopLogger, type DiscoveryQueue } from "@leadgrep/core";
+import { AIError } from "@leadgrep/ai";
+import { noopLogger, type AIServiceFactory, type DiscoveryQueue } from "@leadgrep/core";
 import { createRepositories, workspaceMembers } from "@leadgrep/database";
 import { createTestDatabase, type TestDatabase } from "@leadgrep/database/testing";
 import { createMemoryRateLimiter } from "@leadgrep/security";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as meRoute from "@/app/api/v1/me/route";
+import * as workspaceAIRoute from "@/app/api/v1/workspaces/[workspaceId]/ai/route";
 import * as systemRoute from "@/app/api/v1/system/route";
 import * as leadEventsRoute from "@/app/api/v1/workspaces/[workspaceId]/leads/[leadId]/events/route";
+import * as generateReplyRoute from "@/app/api/v1/workspaces/[workspaceId]/leads/[leadId]/generate-reply/route";
 import * as leadRoute from "@/app/api/v1/workspaces/[workspaceId]/leads/[leadId]/route";
 import * as leadsRoute from "@/app/api/v1/workspaces/[workspaceId]/leads/route";
 import * as pauseRoute from "@/app/api/v1/workspaces/[workspaceId]/monitors/[monitorId]/pause/route";
@@ -23,7 +26,11 @@ import * as providersRoute from "@/app/api/v1/workspaces/[workspaceId]/providers
 import * as workspaceRoute from "@/app/api/v1/workspaces/[workspaceId]/route";
 import * as statsRoute from "@/app/api/v1/workspaces/[workspaceId]/stats/route";
 import * as workspacesRoute from "@/app/api/v1/workspaces/route";
-import { createServerContainer, type ServerContainer } from "../container";
+import {
+  createServerContainer,
+  type ServerContainer,
+  type ServerContainerOptions,
+} from "../container";
 import { setContainerForTesting } from "../runtime";
 
 // Handlers are called directly, outside a Next.js request, where `connection()` (which only opts the
@@ -84,8 +91,34 @@ async function signUp(name: string, email: string): Promise<string> {
     .join("; ");
 }
 
+/** AI factory that never calls a provider: replies come from `generateReply`, keys from `verify`. */
+function fakeAIFactory(
+  overrides: Partial<Pick<AIServiceFactory, "verify">> & {
+    generateReply?: () => Promise<{ reply: string; model: string }>;
+  } = {},
+): AIServiceFactory & { keys: string[] } {
+  const keys: string[] = [];
+  return {
+    keys,
+    create(settings) {
+      keys.push(settings.apiKey);
+      return {
+        provider: settings.provider,
+        model: settings.model ?? `${settings.provider}-default`,
+        scorer: { scorePosts: async () => ({ assessments: [] }) },
+        replies: {
+          generateReply: overrides.generateReply ?? (async () => ({ reply: "draft", model: "m" })),
+        },
+      };
+    },
+    verify: overrides.verify ?? (async () => undefined),
+    defaultModel: (provider) => `${provider}-default`,
+  };
+}
+
 describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
   let testDb: TestDatabase;
+  let containerOptions: ServerContainerOptions;
   let container: ServerContainer;
   const enqueueMonitorRun = vi.fn<DiscoveryQueue["enqueueMonitorRun"]>(async () => ({
     jobId: "job-1",
@@ -99,7 +132,7 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
 
   beforeAll(async () => {
     testDb = await createTestDatabase();
-    container = createServerContainer({
+    containerOptions = {
       db: testDb.db,
       authSecret: randomBytes(32).toString("base64"),
       appUrl: APP_URL,
@@ -108,9 +141,11 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
       enableMockProvider: false,
       queue: { enqueueMonitorRun, enqueueProviderSearch: vi.fn() },
       writeRateLimiter: createMemoryRateLimiter({ limit: 10_000, windowMs: 60_000 }),
+      aiRateLimiter: createMemoryRateLimiter({ limit: 10_000, windowMs: 60_000 }),
       logger: noopLogger,
       authRateLimit: false,
-    });
+    };
+    container = createServerContainer(containerOptions);
     setContainerForTesting(container);
 
     ada = await signUp("Ada", "ada@example.test");
@@ -399,6 +434,254 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         ]);
       });
 
+      describe("reply drafting", () => {
+        const draft = (cookie = ada) =>
+          call(generateReplyRoute.POST, {
+            cookie,
+            method: "POST",
+            params: { workspaceId: workspaceA, leadId },
+          });
+
+        /** Runs `fn` against a container with a server AI key whose replies come from `generateReply`. */
+        async function withGenerator(
+          generateReply: () => Promise<{ reply: string; model: string }>,
+          fn: () => Promise<void>,
+          overrides: Partial<ServerContainerOptions> = {},
+        ) {
+          setContainerForTesting(
+            createServerContainer({
+              ...containerOptions,
+              ai: { AI_PROVIDER: "gemini", GEMINI_API_KEY: "server-test-key" },
+              aiFactory: fakeAIFactory({ generateReply }),
+              ...overrides,
+            }),
+          );
+          try {
+            await fn();
+          } finally {
+            setContainerForTesting(container);
+          }
+        }
+
+        it("reports 503 when no AI provider is configured", async () => {
+          const response = await draft();
+          expect(response.status).toBe(503);
+          expect(response.json.error.code).toBe("ai_not_configured");
+        });
+
+        it("stores the draft and records it in the lead's history", async () => {
+          const generateReply = vi.fn(async () => ({
+            reply: "Disclosure: I work on Acme CRM.",
+            model: "test-model",
+          }));
+          await withGenerator(generateReply, async () => {
+            const response = await draft();
+            expect(response.status).toBe(200);
+            expect(response.json.data.suggestedReply).toBe("Disclosure: I work on Acme CRM.");
+
+            const lead = await call(leadRoute.GET, {
+              cookie: ada,
+              params: { workspaceId: workspaceA, leadId },
+            });
+            expect(lead.json.data.suggestedReply).toBe("Disclosure: I work on Acme CRM.");
+            const events = await call(leadEventsRoute.GET, {
+              cookie: ada,
+              params: { workspaceId: workspaceA, leadId },
+            });
+            expect(events.json.data).toContainEqual(
+              expect.objectContaining({
+                eventType: "reply_generated",
+                metadata: { model: "test-model", keySource: "server" },
+              }),
+            );
+          });
+          expect(generateReply).toHaveBeenCalledWith(
+            expect.objectContaining({ name: expect.any(String) }),
+            expect.objectContaining({ content: "Looking for a CRM alternative" }),
+          );
+        });
+
+        it("maps AI provider errors to safe responses", async () => {
+          await withGenerator(
+            async () => {
+              throw new AIError({
+                kind: "rate_limited",
+                provider: "gemini",
+                message: "Google Gemini rate limit reached",
+                retryable: true,
+                retryAfterMs: 1_500,
+              });
+            },
+            async () => {
+              const response = await draft();
+              expect(response.status).toBe(429);
+              expect(response.json.error).toEqual({
+                code: "ai_rate_limited",
+                message: "Google Gemini rate limit reached",
+              });
+              expect(response.headers.get("retry-after")).toBe("2");
+            },
+          );
+          await withGenerator(
+            async () => {
+              throw new AIError({
+                kind: "authentication",
+                provider: "gemini",
+                message: "Google Gemini rejected the API key",
+                retryable: false,
+              });
+            },
+            async () => {
+              const response = await draft();
+              expect(response.status).toBe(502);
+              expect(response.json.error.code).toBe("ai_authentication");
+            },
+          );
+        });
+
+        it("limits drafts per user and hides other workspaces' leads", async () => {
+          await withGenerator(
+            async () => ({ reply: "ok", model: "m" }),
+            async () => {
+              expect((await draft()).status).toBe(200);
+              const limited = await draft();
+              expect(limited.status).toBe(429);
+              expect(limited.json.error.code).toBe("rate_limited");
+              expect((await draft(bob)).status).toBe(404);
+            },
+            { aiRateLimiter: createMemoryRateLimiter({ limit: 1, windowMs: 60_000 }) },
+          );
+        });
+      });
+
+      describe("workspace AI key", () => {
+        const KEY = "sk-workspace-secret-key-123";
+
+        it("verifies and stores the workspace's own key, which reply drafts then use", async () => {
+          const factory = fakeAIFactory();
+          // No server key: drafting can only work through the workspace's key.
+          setContainerForTesting(
+            createServerContainer({ ...containerOptions, aiFactory: factory }),
+          );
+          try {
+            const params = { workspaceId: workspaceA };
+            const before = await call(workspaceAIRoute.GET, { cookie: ada, params });
+            expect(before.json.data).toEqual({ active: null, workspaceKey: null, serverKey: null });
+
+            const saved = await call(workspaceAIRoute.PUT, {
+              cookie: ada,
+              method: "PUT",
+              params,
+              body: { provider: "openai", apiKey: KEY, model: "" },
+            });
+            expect(saved.status).toBe(200);
+            expect(saved.json.data.active).toEqual({
+              source: "workspace",
+              provider: "openai",
+              model: "openai-default",
+            });
+            expect(JSON.stringify(saved.json)).not.toContain(KEY);
+            expect(
+              JSON.stringify((await call(workspaceAIRoute.GET, { cookie: ada, params })).json),
+            ).not.toContain(KEY);
+
+            // Stored encrypted: the plaintext key is nowhere in the row.
+            const row = await createRepositories(testDb.db).workspaceAISettings.find(workspaceA);
+            expect(row?.encryptedApiKey).toBeTruthy();
+            expect(JSON.stringify(row)).not.toContain(KEY);
+
+            const drafted = await call(generateReplyRoute.POST, {
+              cookie: ada,
+              method: "POST",
+              params: { workspaceId: workspaceA, leadId },
+            });
+            expect(drafted.status).toBe(200);
+            expect(factory.keys).toContain(KEY);
+            const events = await call(leadEventsRoute.GET, {
+              cookie: ada,
+              params: { workspaceId: workspaceA, leadId },
+            });
+            expect(events.json.data).toContainEqual(
+              expect.objectContaining({
+                eventType: "reply_generated",
+                // The model reported by the (fake) draft; recorded with the key's source.
+                metadata: { model: "m", keySource: "workspace" },
+              }),
+            );
+
+            const removed = await call(workspaceAIRoute.DELETE, {
+              cookie: ada,
+              method: "DELETE",
+              params,
+            });
+            expect(removed.json.data.active).toBeNull();
+            expect(
+              (await call(workspaceAIRoute.DELETE, { cookie: ada, method: "DELETE", params }))
+                .status,
+            ).toBe(404);
+          } finally {
+            setContainerForTesting(container);
+          }
+        });
+
+        it("does not store a key the provider rejects, and validates input", async () => {
+          setContainerForTesting(
+            createServerContainer({
+              ...containerOptions,
+              aiFactory: fakeAIFactory({
+                verify: async () => {
+                  throw new AIError({
+                    kind: "authentication",
+                    provider: "gemini",
+                    message: "Google Gemini rejected the API key (HTTP 403).",
+                    retryable: false,
+                  });
+                },
+              }),
+            }),
+          );
+          try {
+            const params = { workspaceId: workspaceA };
+            const rejected = await call(workspaceAIRoute.PUT, {
+              cookie: ada,
+              method: "PUT",
+              params,
+              body: { provider: "gemini", apiKey: "AIza-bad-key-123" },
+            });
+            expect(rejected.status).toBe(422);
+            expect(rejected.json.error.fields).toEqual({
+              apiKey: ["Google Gemini rejected the API key (HTTP 403)."],
+            });
+            expect(
+              await createRepositories(testDb.db).workspaceAISettings.find(workspaceA),
+            ).toBeNull();
+
+            const invalid = await call(workspaceAIRoute.PUT, {
+              cookie: ada,
+              method: "PUT",
+              params,
+              body: { provider: "claude", apiKey: "x" },
+            });
+            expect(invalid.status).toBe(400);
+            expect(Object.keys(invalid.json.error.fields).sort()).toEqual(["apiKey", "provider"]);
+          } finally {
+            setContainerForTesting(container);
+          }
+        });
+
+        it("hides the AI settings of other workspaces", async () => {
+          const params = { workspaceId: workspaceA };
+          expect((await call(workspaceAIRoute.GET, { cookie: bob, params })).status).toBe(404);
+          const put = await call(workspaceAIRoute.PUT, {
+            cookie: bob,
+            method: "PUT",
+            params,
+            body: { provider: "gemini", apiKey: "AIza-intruder-key" },
+          });
+          expect(put.status).toBe(404);
+        });
+      });
+
       it("never exposes a lead to another workspace", async () => {
         const response = await call(leadRoute.GET, {
           cookie: bob,
@@ -483,6 +766,15 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         body: { name: "Mine" },
       });
       expect(rename.status).toBe(403);
+      // AI keys are paid accounts too: members see the status but cannot change the key.
+      expect((await call(workspaceAIRoute.GET, { cookie: bob, params })).status).toBe(200);
+      const setKey = await call(workspaceAIRoute.PUT, {
+        cookie: bob,
+        method: "PUT",
+        params,
+        body: { provider: "gemini", apiKey: "AIza-member-key" },
+      });
+      expect(setKey.status).toBe(403);
     });
   });
 });

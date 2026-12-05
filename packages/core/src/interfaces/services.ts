@@ -1,4 +1,6 @@
 import type {
+  AIKeySource,
+  AIProviderId,
   AITokenUsage,
   Id,
   IntentAssessment,
@@ -56,12 +58,59 @@ export interface IntentScorer {
   scorePosts(context: ScoringContext, posts: NormalizedPost[]): Promise<IntentScoringResult>;
 }
 
-/** Drafts a reply suggestion the user can copy. Never posts anything automatically. */
+/** The lead a reply is drafted for. All fields come from a public post: untrusted content. */
+export interface ReplyContext {
+  provider: ProviderId;
+  /** The post's title, or the title of the thread a comment belongs to. */
+  title: string | null;
+  content: string;
+  painPointSummary: string | null;
+  relevanceSummary: string | null;
+}
+
+export interface GeneratedReply {
+  reply: string;
+  /** Model that wrote the draft, recorded in the lead's history. */
+  model: string;
+  usage?: AITokenUsage;
+}
+
+/**
+ * Drafts a reply suggestion the user can edit and post themselves (implemented by @leadgrep/ai).
+ * Never posts anything automatically.
+ */
 export interface ReplyGenerator {
-  generateReply(
-    context: ScoringContext,
-    lead: { title: string | null; content: string; painPointSummary: string | null },
-  ): Promise<string>;
+  generateReply(context: ScoringContext, lead: ReplyContext): Promise<GeneratedReply>;
+}
+
+/** Which AI account to use: provider, (decrypted) key and model (null: provider default). */
+export interface AISettings {
+  provider: AIProviderId;
+  apiKey: string;
+  model: string | null;
+}
+
+/** The AI features available to one workspace, bound to one key. */
+export interface AIServices {
+  provider: AIProviderId;
+  model: string;
+  /** Whether the key is the workspace's own or the deployment-wide one. */
+  source: AIKeySource;
+  scorer: IntentScorer;
+  replies: ReplyGenerator;
+}
+
+/** Builds AI services for a key (implemented by `createAIServiceFactory` in @leadgrep/ai). */
+export interface AIServiceFactory {
+  create(settings: AISettings): Omit<AIServices, "source">;
+  /** Sends a minimal request with the key and model; throws (an `AIError`) when it fails. */
+  verify(settings: AISettings): Promise<void>;
+  defaultModel(provider: AIProviderId): string;
+}
+
+/** Finds the AI services for a workspace: its own key first, then the deployment's, else none. */
+export interface AIResolver {
+  resolve(workspaceId: Id): Promise<AIServices | undefined>;
 }
 
 export type MonitorRunTrigger = "scheduled" | "manual";

@@ -2,7 +2,12 @@
  * @leadgrep/auth — authentication (Better Auth, email/password) and workspace authorization.
  * Callers depend on `SessionProvider` and `MembershipLookup`, so implementations can be swapped.
  */
-export { AuthenticationError, AuthorizationError } from "./errors";
+export {
+  AuthenticationError,
+  AuthorizationError,
+  isAuthenticationError,
+  isAuthorizationError,
+} from "./errors";
 export {
   permissionsForRole,
   PERMISSIONS,

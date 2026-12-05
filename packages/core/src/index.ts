@@ -50,6 +50,7 @@ export {
   type DomainEvent,
   type EventPublisher,
   type LeadsDiscoveredEvent,
+  type LeadReplyGeneratedEvent,
   type LeadStatusChangedEvent,
   type MonitorRunFinishedEvent,
 } from "./events/domain-events";
@@ -71,6 +72,7 @@ export type {
   Repositories,
   StatisticsRepository,
   UnitOfWork,
+  WorkspaceAISettingsRepository,
   WorkspaceRepository,
 } from "./interfaces/repositories";
 export {
@@ -86,6 +88,12 @@ export {
   type MonitorRunTrigger,
   type ProviderLookup,
   type ProviderSearchJob,
+  type AIResolver,
+  type AIServiceFactory,
+  type AIServices,
+  type AISettings,
+  type GeneratedReply,
+  type ReplyContext,
   type ReplyGenerator,
   type ScoringContext,
   type SecretCipher,
@@ -101,7 +109,12 @@ export {
   type DiscoveryServiceDependencies,
   type ProviderSearchOutcome,
 } from "./use-cases/discovery";
-export { createLeadService, type LeadService } from "./use-cases/leads";
+export {
+  createLeadService,
+  NO_AI_KEY_MESSAGE,
+  type LeadService,
+  type LeadServiceDependencies,
+} from "./use-cases/leads";
 export {
   createMonitorService,
   type MonitorService,
@@ -124,4 +137,11 @@ export {
   STALE_RUN_MINUTES,
 } from "./use-cases/scheduling";
 export { createStatisticsService, type StatisticsService } from "./use-cases/statistics";
+export {
+  createWorkspaceAIService,
+  UNREADABLE_AI_KEY_MESSAGE,
+  workspaceAIKeyAad,
+  type WorkspaceAIDependencies,
+  type WorkspaceAIService,
+} from "./use-cases/workspace-ai";
 export { createWorkspaceService, type WorkspaceService } from "./use-cases/workspaces";

@@ -1,9 +1,11 @@
 import type { IntentAssessment, NormalizedPost, SocialProvider } from "@leadgrep/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { InvalidStateError } from "../errors";
 import type { DomainEvent } from "../events/domain-events";
 import type { Repositories } from "../interfaces/repositories";
 import type { IntentScorer } from "../interfaces/services";
 import {
+  createStaticAIResolver,
   createInMemoryRepositories,
   createInMemoryStore,
   createInMemoryUnitOfWork,
@@ -143,7 +145,10 @@ describe("discovery pipeline", () => {
         usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120 },
       })),
     };
-    const { service, job, monitor, project } = await setup({}, { scorer });
+    const { service, job, monitor, project } = await setup(
+      {},
+      { ai: createStaticAIResolver({ scorer }) },
+    );
 
     expect(await service.runProviderSearch(job)).toEqual({
       status: "succeeded",
@@ -189,6 +194,7 @@ describe("discovery pipeline", () => {
     });
     expect(run.metadata).toMatchObject({
       scored: true,
+      ai: { provider: "gemini", model: "test-model", keySource: "server" },
       aiUsage: { totalTokens: 120 },
       rejected: { excludedKeyword: 2, lowIntent: 1 },
     });
@@ -208,6 +214,25 @@ describe("discovery pipeline", () => {
       ["1", null],
     ]);
     expect(store.monitorRuns.get(job.runId)?.metadata).toMatchObject({ scored: false });
+  });
+
+  it("fails the run with the resolver's message when the workspace's AI key is unusable", async () => {
+    searchPosts.mockResolvedValueOnce({ posts: [post("1", "crm alternative?")] });
+    const { service, job } = await setup(
+      {},
+      {
+        ai: {
+          resolve: async () => {
+            throw new InvalidStateError("Enter the AI key again");
+          },
+        },
+      },
+    );
+    expect(await service.runProviderSearch(job)).toEqual({
+      status: "failed",
+      message: "Enter the AI key again",
+    });
+    expect(store.leads.size).toBe(0);
   });
 
   it("applies the boolean query and searches its positive terms", async () => {
@@ -324,7 +349,7 @@ describe("discovery pipeline", () => {
     const scorer: IntentScorer = {
       scorePosts: async () => ({ assessments: [assessment("1", 8), assessment("999", 10)] }),
     };
-    const { service, job } = await setup({}, { scorer });
+    const { service, job } = await setup({}, { ai: createStaticAIResolver({ scorer }) });
     await service.runProviderSearch(job);
     expect([...store.leads.values()].map((l) => l.externalId)).toEqual(["1"]);
   });

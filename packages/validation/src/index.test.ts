@@ -5,6 +5,7 @@ import {
   createProjectSchema,
   createWorkspaceSchema,
   leadListQuerySchema,
+  saveWorkspaceAISchema,
   slugify,
   updateLeadSchema,
   updateMonitorSchema,
@@ -173,5 +174,39 @@ describe("workspace schemas", () => {
   it("validates IANA timezones", () => {
     expect(updateUserSettingsSchema.safeParse({ timezone: "Asia/Kolkata" }).success).toBe(true);
     expect(updateUserSettingsSchema.safeParse({ timezone: "Mars/Olympus" }).success).toBe(false);
+  });
+});
+
+describe("saveWorkspaceAISchema", () => {
+  it("trims the key and treats an empty model as the default", () => {
+    expect(
+      saveWorkspaceAISchema.parse({
+        provider: "gemini",
+        apiKey: "  AIza-test-key-123 ",
+        model: " ",
+      }),
+    ).toEqual({ provider: "gemini", apiKey: "AIza-test-key-123", model: null });
+    expect(
+      saveWorkspaceAISchema.parse({
+        provider: "openai",
+        apiKey: "sk-test-key",
+        model: "gpt-5.4-mini",
+      }).model,
+    ).toBe("gpt-5.4-mini");
+  });
+
+  it("rejects unknown providers, short keys and model ids that are not plain ids", () => {
+    expect(
+      saveWorkspaceAISchema.safeParse({ provider: "claude", apiKey: "sk-test-key" }).success,
+    ).toBe(false);
+    expect(saveWorkspaceAISchema.safeParse({ provider: "gemini", apiKey: "abc" }).success).toBe(
+      false,
+    );
+    for (const model of ["../models/x", "gemini flash", "models/gemini?key=1"]) {
+      expect(
+        saveWorkspaceAISchema.safeParse({ provider: "gemini", apiKey: "AIza-test-key", model })
+          .success,
+      ).toBe(false);
+    }
   });
 });

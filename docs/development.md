@@ -41,6 +41,12 @@ showing a queued or running run refresh themselves until it finishes.
 The web server reads the repository's root `.env` (merged in `apps/web/next.config.ts`); real
 environment variables win.
 
+If pages keep reloading on their own (the browser console repeats `[Fast Refresh] rebuilding` and
+the terminal repeats `Compiled in 1ms`), something inside `apps/web` keeps changing. A common cause
+is redirecting the dev server's output to a log file inside `apps/web`: every log line triggers a
+rebuild and a reload, which writes another log line. Write logs outside the app folder. If nothing
+there is changing, stop `next dev`, delete `apps/web/.next/dev` and start it again.
+
 ## Turborepo vs. Turbopack
 
 - **Turborepo** (`turbo.json`) orchestrates tasks across the monorepo: build order, caching, `dev`, `lint`, `test`.

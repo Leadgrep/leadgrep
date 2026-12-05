@@ -21,14 +21,14 @@ cp .env.example .env
 
 Set in `.env`:
 
-| Variable                                           | Notes                                                                                          |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`                                | Required. Letters and digits only (it is part of a connection URL).                            |
-| `AUTH_SECRET`                                      | Required. At least 32 characters.                                                              |
-| `ENCRYPTION_KEY`                                   | Required. 32 random bytes, base64. Encrypts provider credentials; keep a copy, see below.      |
-| `APP_URL`                                          | The address users open, e.g. `https://leads.example.com`. Defaults to `http://localhost:3000`. |
-| `AI_PROVIDER`, `GEMINI_API_KEY` / `OPENAI_API_KEY` | Optional. Without a key, posts are stored unscored.                                            |
-| `WEB_PORT`                                         | Optional host port for the web app (default 3000).                                             |
+| Variable                                           | Notes                                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                | Required. Letters and digits only (it is part of a connection URL).                                                 |
+| `AUTH_SECRET`                                      | Required. At least 32 characters.                                                                                   |
+| `ENCRYPTION_KEY`                                   | Required. 32 random bytes, base64. Encrypts provider credentials; keep a copy, see below.                           |
+| `APP_URL`                                          | The address users open, e.g. `https://leads.example.com`. Defaults to `http://localhost:3000`.                      |
+| `AI_PROVIDER`, `GEMINI_API_KEY` / `OPENAI_API_KEY` | Optional server-wide key. Workspaces can also add their own in Settings; without either, posts are stored unscored. |
+| `WEB_PORT`                                         | Optional host port for the web app (default 3000).                                                                  |
 
 Generate secrets with:
 

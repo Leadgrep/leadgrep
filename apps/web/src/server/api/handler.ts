@@ -6,6 +6,7 @@ import {
   type WorkspaceMembership,
 } from "@leadgrep/auth";
 import { NotFoundError } from "@leadgrep/core";
+import type { RateLimiter } from "@leadgrep/security";
 import type { Page } from "@leadgrep/types";
 import { connection } from "next/server";
 import type { ServerContainer } from "../container";
@@ -50,10 +51,15 @@ function assertSameOrigin(request: Request, trustedOrigins: string[]): void {
   }
 }
 
-async function enforceWriteLimit(container: ServerContainer, userId: string): Promise<void> {
+/** Throws 429 once `key` (usually the user id) has used up `limiter`'s allowance. */
+export async function enforceRateLimit(
+  container: ServerContainer,
+  limiter: RateLimiter,
+  key: string,
+): Promise<void> {
   let result;
   try {
-    result = await container.writeRateLimiter.consume(userId);
+    result = await limiter.consume(key);
   } catch (error) {
     // Rate limiting must not take the API down when Redis is briefly unavailable.
     container.logger.warn({ err: error }, "Rate limiter unavailable; request allowed");
@@ -78,7 +84,7 @@ async function run<P extends Params>(
     const isWrite = WRITE_METHODS.has(request.method);
     if (isWrite) assertSameOrigin(request, container.trustedOrigins);
     const session = await requireSession(container.sessions, request.headers);
-    if (isWrite) await enforceWriteLimit(container, session.user.id);
+    if (isWrite) await enforceRateLimit(container, container.writeRateLimiter, session.user.id);
     const params = await context.params;
     return await handle({ request, params, container, user: session.user });
   } catch (error) {

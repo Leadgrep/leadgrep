@@ -1,6 +1,11 @@
 import type { SocialProvider } from "@leadgrep/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BusinessValidationError, ConflictError, NotFoundError } from "../errors";
+import {
+  BusinessValidationError,
+  ConflictError,
+  InvalidStateError,
+  NotFoundError,
+} from "../errors";
 import type { DomainEvent } from "../events/domain-events";
 import type { NewLead, Repositories } from "../interfaces/repositories";
 import type { ProviderLookup, SecretCipher } from "../interfaces/services";
@@ -9,6 +14,7 @@ import {
   createInMemoryStore,
   createInMemoryUnitOfWork,
   createRecordingDiscoveryQueue,
+  createStaticAIResolver,
   type InMemoryStore,
 } from "../testing";
 import { createLeadService } from "./leads";
@@ -443,6 +449,133 @@ describe("leads", () => {
     await expect(
       service.updateLeadStatus(workspaceId, lead.id, "archived" as never, OWNER),
     ).rejects.toThrow();
+  });
+
+  describe("generateReply", () => {
+    const generated = { reply: "Have you tried Mailflow? Disclosure: I work on it.", model: "m-1" };
+
+    it("drafts a reply from the lead and its project, stores it and records the event", async () => {
+      const { project, inserted } = await seedLeads();
+      const lead = inserted[0]!;
+      await repositories.leads.updateStatus(workspaceId, lead.id, "contacted");
+      const generateReply = vi.fn(async () => generated);
+      const published: DomainEvent[] = [];
+      const service = createLeadService({
+        repositories,
+        unitOfWork: createInMemoryUnitOfWork(repositories),
+        clock,
+        events: { publish: async (event) => void published.push(event) },
+        ai: createStaticAIResolver({ replies: { generateReply } }),
+      });
+      expect(await service.canGenerateReplies(workspaceId)).toBe(true);
+
+      const updated = await service.generateReply(workspaceId, lead.id, OWNER);
+
+      expect(updated.suggestedReply).toBe(generated.reply);
+      expect(updated.status).toBe("contacted");
+      expect(generateReply).toHaveBeenCalledWith(expect.objectContaining({ name: project.name }), {
+        provider: "hackernews",
+        title: null,
+        content: "Need a Mailchimp alternative",
+        painPointSummary: null,
+        relevanceSummary: null,
+      });
+      const history = await service.getLeadHistory(workspaceId, lead.id);
+      expect(history).toEqual([
+        expect.objectContaining({
+          eventType: "reply_generated",
+          actorUserId: OWNER,
+          metadata: { model: "m-1", keySource: "server" },
+        }),
+      ]);
+      expect(published).toEqual([
+        expect.objectContaining({ type: "lead.reply_generated", leadId: lead.id, model: "m-1" }),
+      ]);
+    });
+
+    it("uses the thread title for comments and replaces an earlier draft", async () => {
+      const project = await createProject();
+      const [comment] = await repositories.leads.insertMany([
+        {
+          workspaceId,
+          projectId: project.id,
+          monitorId: null,
+          provider: "hackernews",
+          externalId: "c1",
+          sourceUrl: "https://example.test/c1",
+          authorName: null,
+          authorHandle: null,
+          authorProfileUrl: null,
+          title: null,
+          content: "We switched away from Mailchimp last year",
+          publishedAt: null,
+          intentScore: 6,
+          intentCategory: "problem_aware",
+          intentReason: null,
+          painPointSummary: "Mailchimp pricing",
+          buyingSignals: [],
+          relevanceSummary: "Cheaper option",
+          metadata: { storyTitle: "Ask HN: Email tools?" },
+        },
+      ]);
+      const generateReply = vi
+        .fn()
+        .mockResolvedValueOnce({ reply: "first", model: "m" })
+        .mockResolvedValueOnce({ reply: "second", model: "m" });
+      const service = createLeadService({
+        repositories,
+        unitOfWork: createInMemoryUnitOfWork(repositories),
+        ai: createStaticAIResolver({ replies: { generateReply } }),
+      });
+
+      await service.generateReply(workspaceId, comment!.id, OWNER);
+      const second = await service.generateReply(workspaceId, comment!.id, OWNER);
+
+      expect(second.suggestedReply).toBe("second");
+      expect(generateReply.mock.calls[0]![1]).toMatchObject({
+        title: "Ask HN: Email tools?",
+        painPointSummary: "Mailchimp pricing",
+        relevanceSummary: "Cheaper option",
+      });
+      expect(await service.getLeadHistory(workspaceId, comment!.id)).toHaveLength(2);
+    });
+
+    it("fails clearly without a generator, for unknown leads and on AI errors", async () => {
+      const { inserted } = await seedLeads();
+      const lead = inserted[0]!;
+      const unconfigured = createLeadService({
+        repositories,
+        unitOfWork: createInMemoryUnitOfWork(repositories),
+      });
+      expect(await unconfigured.canGenerateReplies(workspaceId)).toBe(false);
+      await expect(unconfigured.generateReply(workspaceId, lead.id, OWNER)).rejects.toBeInstanceOf(
+        InvalidStateError,
+      );
+
+      const failing = createLeadService({
+        repositories,
+        unitOfWork: createInMemoryUnitOfWork(repositories),
+        ai: createStaticAIResolver({
+          replies: {
+            generateReply: async () => {
+              throw new Error("provider down");
+            },
+          },
+        }),
+      });
+      await expect(failing.generateReply(workspaceId, lead.id, OWNER)).rejects.toThrow(
+        "provider down",
+      );
+      expect((await failing.getLead(workspaceId, lead.id)).suggestedReply).toBeNull();
+      expect(await failing.getLeadHistory(workspaceId, lead.id)).toEqual([]);
+
+      const other = await createWorkspaceService({ repositories }).createWorkspace(OWNER, {
+        name: "Other",
+      });
+      await expect(failing.generateReply(other.id, lead.id, OWNER)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
   });
 
   it("does not let another workspace change a lead", async () => {

@@ -15,7 +15,9 @@ import {
 import { createRecordingDiscoveryQueue } from "@leadgrep/core/testing";
 import type { SocialProvider } from "@leadgrep/types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { users } from "../schema/auth";
+import { workspaces } from "../schema/workspaces";
 import { createTestDatabase, type TestDatabase } from "../testing";
 import { createRepositories, createUnitOfWork } from "./index";
 
@@ -366,6 +368,39 @@ describe.skipIf(!process.env.DATABASE_URL)("repositories (integration)", () => {
     expect(await repositories.providerCredentials.delete(other.workspace.id, "reddit")).toBe(false);
     await service.disconnect(tenant.workspace.id, "reddit");
     expect(await repositories.providerCredentials.find(tenant.workspace.id, "reddit")).toBeNull();
+  });
+
+  it("keeps one AI key per workspace, replaces it in place and deletes it with the workspace", async () => {
+    const tenant = await createTenant("ai-key");
+    const other = await createTenant("ai-key-other");
+    const verifiedAt = new Date("2026-12-07T10:00:00.000Z");
+
+    const first = await repositories.workspaceAISettings.upsert({
+      workspaceId: tenant.workspace.id,
+      provider: "gemini",
+      model: null,
+      encryptedApiKey: "ciphertext-1",
+      verifiedAt,
+    });
+    const replaced = await repositories.workspaceAISettings.upsert({
+      workspaceId: tenant.workspace.id,
+      provider: "openai",
+      model: "gpt-test",
+      encryptedApiKey: "ciphertext-2",
+      verifiedAt,
+    });
+    expect(replaced).toMatchObject({
+      id: first.id,
+      provider: "openai",
+      model: "gpt-test",
+      encryptedApiKey: "ciphertext-2",
+      verifiedAt,
+    });
+    expect(await repositories.workspaceAISettings.find(other.workspace.id)).toBeNull();
+    expect(await repositories.workspaceAISettings.delete(other.workspace.id)).toBe(false);
+
+    await testDb.db.delete(workspaces).where(eq(workspaces.id, tenant.workspace.id));
+    expect(await repositories.workspaceAISettings.find(tenant.workspace.id)).toBeNull();
   });
 
   it("computes dashboard statistics for one workspace only", async () => {

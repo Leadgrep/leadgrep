@@ -1,15 +1,31 @@
 import type { Id, Lead, LeadEvent, LeadStatus, Page } from "@leadgrep/types";
 import { leadListQuerySchema, leadStatusSchema, type LeadListQuery } from "@leadgrep/validation";
 import { isLeadStatusChange } from "../domain/lead-status";
-import { NotFoundError } from "../errors";
+import { InvalidStateError, NotFoundError } from "../errors";
 import { noopEventPublisher } from "../events/domain-events";
-import { systemClock } from "../interfaces/services";
+import { noopLogger, systemClock, type AIResolver } from "../interfaces/services";
 import type { CoreDependencies } from "./dependencies";
 
-export function createLeadService(deps: CoreDependencies) {
-  const { leads, leadEvents } = deps.repositories;
+export interface LeadServiceDependencies extends CoreDependencies {
+  /** AI for `generateReply`. Without it, or when it finds no key, drafting fails clearly. */
+  ai?: AIResolver;
+}
+
+/** Shown when neither the workspace nor the server has an AI key. */
+export const NO_AI_KEY_MESSAGE =
+  "AI is not set up for this workspace. An admin can add an AI key in Settings.";
+
+/** Title of the thread a comment belongs to, stored by providers that discover comments. */
+function threadTitle(lead: Lead): string | null {
+  const value = lead.metadata.storyTitle;
+  return typeof value === "string" && value ? value : null;
+}
+
+export function createLeadService(deps: LeadServiceDependencies) {
+  const { leads, leadEvents, projects } = deps.repositories;
   const clock = deps.clock ?? systemClock;
   const events = deps.events ?? noopEventPublisher;
+  const logger = deps.logger ?? noopLogger;
 
   async function requireLead(workspaceId: Id, leadId: Id): Promise<Lead> {
     const lead = await leads.findById(workspaceId, leadId);
@@ -88,6 +104,73 @@ export function createLeadService(deps: CoreDependencies) {
         });
       }
       return result.lead;
+    },
+
+    /**
+     * Whether the workspace or the server has an AI key for `generateReply`. A stored key that is
+     * unusable still counts: drafting then fails with a message that explains how to fix it.
+     */
+    async canGenerateReplies(workspaceId: Id): Promise<boolean> {
+      try {
+        return Boolean(await deps.ai?.resolve(workspaceId));
+      } catch (error) {
+        if (error instanceof InvalidStateError) return true;
+        throw error;
+      }
+    },
+
+    /**
+     * Drafts a reply with AI from the lead and its project, stores it as the lead's suggested reply
+     * (replacing an earlier draft) and records a `reply_generated` event. Nothing is posted anywhere:
+     * the user copies, edits and posts the reply themselves. AI provider errors propagate.
+     */
+    async generateReply(workspaceId: Id, leadId: Id, actorUserId: Id | null): Promise<Lead> {
+      const lead = await requireLead(workspaceId, leadId);
+      const ai = await deps.ai?.resolve(workspaceId);
+      if (!ai) throw new InvalidStateError(NO_AI_KEY_MESSAGE);
+      const project = await projects.findById(workspaceId, lead.projectId);
+      if (!project) throw new NotFoundError("Project");
+
+      const generated = await ai.replies.generateReply(project, {
+        provider: lead.provider,
+        title: lead.title ?? threadTitle(lead),
+        content: lead.content,
+        painPointSummary: lead.painPointSummary,
+        relevanceSummary: lead.relevanceSummary,
+      });
+      logger.info(
+        {
+          workspaceId,
+          leadId,
+          model: generated.model,
+          keySource: ai.source,
+          usage: generated.usage,
+        },
+        "Reply drafted",
+      );
+
+      const updated = await deps.unitOfWork.transaction(async (repos) => {
+        const saved = await repos.leads.setSuggestedReply(workspaceId, leadId, generated.reply);
+        if (!saved) throw new NotFoundError("Lead");
+        await repos.leadEvents.record({
+          leadId,
+          workspaceId,
+          actorUserId,
+          eventType: "reply_generated",
+          metadata: { model: generated.model, keySource: ai.source },
+        });
+        return saved;
+      });
+
+      await events.publish({
+        type: "lead.reply_generated",
+        workspaceId,
+        leadId,
+        actorUserId,
+        model: generated.model,
+        occurredAt: clock.now(),
+      });
+      return updated;
     },
   };
 }

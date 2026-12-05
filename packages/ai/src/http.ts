@@ -75,7 +75,7 @@ export async function postJson(url: string, options: PostJsonOptions): Promise<u
     throw new AIError({
       kind: "authentication",
       provider: options.provider,
-      message: `${name} rejected the API key (HTTP ${status}). Check the key in the worker environment.`,
+      message: `${name} rejected the API key (HTTP ${status}). Check that the key is correct and active.`,
       retryable: false,
       status,
     });

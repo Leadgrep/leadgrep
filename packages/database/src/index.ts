@@ -21,6 +21,7 @@ export {
   createRepositories,
   createStatisticsRepository,
   createUnitOfWork,
+  createWorkspaceAISettingsRepository,
   createWorkspaceRepository,
 } from "./repositories";
 export * from "./relations";

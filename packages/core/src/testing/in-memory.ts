@@ -10,6 +10,7 @@ import {
   type Project,
   type ProviderCredentialRecord,
   type Workspace,
+  type WorkspaceAISettingsRecord,
 } from "@leadgrep/types";
 import type { Repositories, UnitOfWork } from "../interfaces/repositories";
 import type { DiscoveryQueue, MonitorRunJob, ProviderSearchJob } from "../interfaces/services";
@@ -44,6 +45,7 @@ export interface InMemoryStore {
   leads: Map<string, Lead>;
   leadEvents: LeadEvent[];
   credentials: Map<string, ProviderCredentialRecord>;
+  aiSettings: Map<string, WorkspaceAISettingsRecord>;
 }
 
 export function createInMemoryStore(): InMemoryStore {
@@ -57,6 +59,7 @@ export function createInMemoryStore(): InMemoryStore {
     leads: new Map(),
     leadEvents: [],
     credentials: new Map(),
+    aiSettings: new Map(),
   };
 }
 
@@ -410,6 +413,26 @@ export function createInMemoryRepositories(
       },
       async delete(workspaceId, provider) {
         return store.credentials.delete(`${workspaceId}:${provider}`);
+      },
+    },
+
+    workspaceAISettings: {
+      async find(workspaceId) {
+        return store.aiSettings.get(workspaceId) ?? null;
+      },
+      async upsert(record) {
+        const existing = store.aiSettings.get(record.workspaceId);
+        const saved: WorkspaceAISettingsRecord = {
+          id: existing?.id ?? id(),
+          ...record,
+          createdAt: existing?.createdAt ?? now(),
+          updatedAt: now(),
+        };
+        store.aiSettings.set(record.workspaceId, saved);
+        return saved;
+      },
+      async delete(workspaceId) {
+        return store.aiSettings.delete(workspaceId);
       },
     },
 

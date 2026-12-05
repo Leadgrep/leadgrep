@@ -49,7 +49,7 @@ export function createGeminiClient(options: {
   return {
     provider: "gemini",
     model: options.model,
-    async generateJson({ system, user, schema }) {
+    async generateJson({ system, user, schema, temperature }) {
       const raw = await postJson(
         `${API_BASE}/${encodeURIComponent(options.model)}:generateContent`,
         {
@@ -61,7 +61,7 @@ export function createGeminiClient(options: {
             systemInstruction: { parts: [{ text: system }] },
             contents: [{ role: "user", parts: [{ text: user }] }],
             generationConfig: {
-              temperature: 0.2,
+              temperature: temperature ?? 0.2,
               responseMimeType: "application/json",
               responseJsonSchema: schema,
               ...(thinkingConfig ? { thinkingConfig } : {}),

@@ -175,7 +175,8 @@ _Last updated: 2026-12-04_
 ## Phase 4B: Web application (done)
 
 Covers spec **Phase 7** (web application), brought forward as a vertical slice after the discovery
-pipeline (spec Phases 4–6, Hacker News only). **Not included from spec Phase 7: AI reply generation.**
+pipeline (spec Phases 4–6, Hacker News only). **Not included from spec Phase 7: AI reply generation**
+(added later, see "Spec Phase 7: AI reply drafts" below).
 Also not included: remaining providers (spec Phase 4), Docker (spec Phase 8), CI (spec Phase 9).
 
 ### Completed
@@ -277,10 +278,11 @@ Spec **Phase 8**: Dockerfiles and production compose.
 
 The test stack ran as a separate compose project and was removed with its volumes afterwards.
 
-## Phase 9: Continuous integration (done)
+## Phase 9, part 1: Continuous integration (done)
 
-Spec **Phase 9**, done before spec Phases 4 (remaining providers) and 7 (reply generation) so that
-those are built with CI in place.
+The CI part of spec **Phase 9** ("Quality and documentation"), done before spec Phases 4 (remaining
+providers) and 7 (reply generation) so that those are built with CI in place. The rest of spec Phase
+9 (README, architecture, self-hosting and provider documentation review) is still open.
 
 ### Completed
 
@@ -318,11 +320,113 @@ those are built with CI in place.
   first run on GitHub is the real check.
 - The live tests need API keys and the network; they stay manual (`LEADGREP_LIVE_TESTS=1`).
 
+## Spec Phase 7: AI reply drafts (done)
+
+The last missing part of spec Phase 7 ("AI reply generation", "copy generated reply"; acceptance
+criterion 23).
+
+### Completed
+
+- `@leadgrep/ai`: `createReplyGenerator` / `createReplyGeneratorFromEnv`, prompt in
+  `src/replies/prompt.ts` (help first, at most one product mention with a first-person disclosure,
+  only facts from the project, at most one link, the post's language, per-platform style), Zod
+  validation (`parseReply`: non-empty, ≤ 2,000 characters, normalized whitespace). The shared client
+  gained an optional `temperature` (Gemini: 0.7 for replies so redrafts differ; scoring stays 0.2).
+- `@leadgrep/core`: `ReplyGenerator` port now takes `ReplyContext` (provider, title or thread title,
+  content, problem and fit summaries) and returns `{ reply, model, usage }`;
+  `LeadService.generateReply` stores the draft and a `reply_generated` event (with the model) in one
+  transaction, logs token usage and publishes `lead.reply_generated`. `canGenerateReplies` tells the UI
+  whether a key is configured.
+- `apps/web`: `POST /api/v1/workspaces/:id/leads/:leadId/generate-reply` (`leads:write`, 503
+  `ai_not_configured` without a key, separate limit of 10 drafts per minute per user, 45 s AI
+  timeout). `AIError` now maps to `ai_<kind>` responses (502/503/429 with `retry-after`) instead of a
+  generic 500.
+- UI: "Suggested reply" card on the lead page (draft, redraft, copy; spinner and screen-reader status;
+  if the clipboard is unavailable or does not answer within 3 s, the reply is selected and the user is
+  told to press Ctrl+C). History shows "Reply drafted". The inbox marks leads with a draft. The intent
+  card now also shows the problem and "why it fits" summaries.
+- Docs: `docs/security.md` (reply drafts, AI rate limit), `packages/ai/README.md`,
+  `apps/web/README.md` API table, README status.
+
+### Validation results (2026-12-06)
+
+| Check                                             | Result                                                                                                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint (0 warnings), typecheck, build       | ✅                                                                                                                                     |
+| Unit tests                                        | ✅ 201 (new: prompt, parsing, generator, Gemini temperature, core use case, AI error mapping)                                          |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ 55 (new web API tests: 503 without a key, stored draft and history event, AI error mapping, per-user limit, other workspace 404)    |
+| Live test against Gemini (`gemini-3.8-flash`)     | ✅ ~2.3 s; helpful answer first, "Full disclosure: I work on Pipeline CRM", one link; an instruction injected in the post was ignored  |
+| Browser, dev server, seed user                    | ✅ Draft reply → spinner → draft shown, "Reply drafted" in history and in the inbox; copy fallback selects the text and shows the hint |
+
+### Notes
+
+- The successful clipboard path ("Copied") could not be observed: in the automated Chrome,
+  `navigator.clipboard.writeText` never settles. That is why the 3 s timeout and fallback exist.
+- With the generic seed project, the model correctly answered without mentioning the product, since
+  it did not fit the post.
+- Dev server: a dev server killed earlier left `apps/web/.next/dev` in a state that made pages reload
+  in a loop (`[Fast Refresh] rebuilding`). Deleting `apps/web/.next/dev` fixed it.
+- AI keys were deployment-wide only at this point; per-workspace keys followed (next section).
+
+## Per-workspace AI keys (done)
+
+Spec section 5, "Allow users to provide their own AI API keys", and acceptance criterion 8 ("Configure
+their AI API key"). Part of spec Phase 7 (web application: settings).
+
+### Completed
+
+- Database: table `workspace_ai_settings` (one row per workspace: provider, optional model, encrypted
+  key, `verified_at`), migration `0001_workspace_ai_settings`, repository with find/upsert/delete.
+- `@leadgrep/core`: ports `AIServiceFactory` (build services for a key, verify a key, default model)
+  and `AIResolver` (which AI a workspace uses). `createWorkspaceAIService`: `saveKey` validates
+  (Zod), verifies with the provider, encrypts (AES-256-GCM, AAD bound to the workspace) and stores;
+  `removeKey`; `getSummary` (never the key); `resolver` uses the workspace's key, else the server's.
+  An undecryptable key fails clearly instead of silently using the server's key. Discovery and reply
+  drafting now take the resolver; run metadata and `reply_generated` events record `keySource`
+  (`workspace` / `server`). Verification errors on an unknown model (HTTP 404) are shown on the model
+  field, others on the key field.
+- `@leadgrep/ai`: `createAIServiceFactory` (`create`, `verify` with one minimal structured request,
+  `defaultModel`) and `createServerAIServices(env, factory)`. The authentication error text no longer
+  says to check the worker environment.
+- Worker: builds the resolver from the database and the optional server key; new `aiFactory` option
+  for tests; startup log says when there is no server key (only workspaces with their own key get
+  scores).
+- Web: `GET/PUT/DELETE /api/v1/workspaces/:id/ai` (read: `workspace:read`; change:
+  `providers:manage`; verification shares the AI rate limit). Settings "AI" card: active key (this
+  workspace's or the server's), provider, model, last check; form for owners and admins (provider,
+  write-only key, optional model with the default as placeholder; replace and remove). Lead page and
+  overview checklist use the workspace's status; the "no AI" hint links to Settings.
+- Bug fix (existing, found in the browser): Next.js loads `@leadgrep/*` separately for pages and route
+  handlers, and the shared server container can come from either, so `instanceof` checks on errors
+  failed and domain, auth and AI errors could become 500s in the running app (tests have one module
+  graph and passed). `DomainError`, `AIError`, `AuthenticationError` and `AuthorizationError` now
+  carry a `Symbol.for` brand, and `isDomainError` / `isAIError` / `isAuthenticationError` /
+  `isAuthorizationError` check it. Regression test loads a second copy of the packages.
+- Docs: `docs/security.md` (workspace AI keys), `docs/database.md`, `docs/deployment.md`,
+  `.env.example` (server key now optional), `apps/web/README.md`, `packages/ai/README.md`,
+  `docs/development.md` (reload loop caused by a log file inside `apps/web`).
+
+### Validation results (2026-12-06)
+
+| Check                                             | Result                                                                                                                                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint (0 warnings), typecheck, build       | ✅                                                                                                                                                                                                    |
+| Unit tests                                        | ✅ 215 (new: workspace AI service, AI factory, validation schema, errors from a second package copy)                                                                                                  |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ 59 (new: repository; worker scores leads with a workspace key decrypted from PostgreSQL and no server key; API save/verify/draft/remove, rejected key not stored, member 403, other workspace 404) |
+| Live tests against Gemini                         | ✅ real key verifies; a made-up key and an unknown model are rejected with clear messages                                                                                                             |
+| Migration on the dev database                     | ✅ `pnpm db:migrate`                                                                                                                                                                                  |
+| Browser, dev server, seed user                    | ✅ Settings shows "Server key" (Gemini, `gemini-3.8-flash`); a made-up key shows Gemini's message under the API key field (422), is not stored and is not in the logs                                 |
+
+### Notes
+
+- Saving a real key through the browser was not tried (it would mean typing a real key into the
+  form); the success path is covered by the API integration test and the live `verify` test.
+- `createIntentScorerFromEnv` and `createReplyGeneratorFromEnv` stay exported (used by the live tests).
+
 ## Next step
 
 What is left of the spec:
 
-1. Spec Phase 7: AI reply generation.
-2. Spec Phase 4: remaining providers (Reddit, X, LinkedIn via Apify, Firecrawl); needs the user's keys
+1. Spec Phase 4: remaining providers (Reddit, X, LinkedIn via Apify, Firecrawl); needs the user's keys
    to validate against the real APIs.
-3. Spec Phase 10: remaining docs and final validation.
+2. Rest of spec Phase 9 (documentation review) and spec Phase 10 (final validation).

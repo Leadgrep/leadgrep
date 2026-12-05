@@ -6,8 +6,8 @@
 describing problems your product solves, scores their buying intent with AI, and collects
 qualified opportunities in a single lead inbox.
 
-> **Status: early development.** Hacker News discovery, AI scoring (Gemini or OpenAI), the web app
-> and Docker deployment work today. Reddit, X, LinkedIn (via compatible providers) and the open web
+> **Status: early development.** Hacker News discovery, AI scoring and reply drafts (Gemini or
+> OpenAI), the web app and Docker deployment work today. Reddit, X, LinkedIn (via compatible providers) and the open web
 > are being added. See [`docs/implementation-status.md`](docs/implementation-status.md).
 
 ## Self-hosted vs. managed cloud

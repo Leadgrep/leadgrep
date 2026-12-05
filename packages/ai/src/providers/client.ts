@@ -10,5 +10,10 @@ export interface StructuredGenerationClient {
     schema: object;
     /** Identifier for the schema (OpenAI requires one). */
     schemaName: string;
+    /**
+     * Sampling temperature hint (default 0.2: consistent scoring). Gemini applies it; OpenAI's
+     * reasoning models only accept their default, so the OpenAI client does not send it.
+     */
+    temperature?: number;
   }): Promise<{ data: unknown; usage?: AITokenUsage }>;
 }

@@ -15,10 +15,11 @@ export const metadata: Metadata = { title: "Overview" };
 export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
   const { slug } = await params;
   const { workspace, services } = await requireWorkspace(slug);
-  const [stats, projects, monitors] = await Promise.all([
+  const [stats, projects, monitors, ai] = await Promise.all([
     services.statistics.getDiscoveryStatistics(workspace.id),
     services.projects.listProjects(workspace.id, { page: 1, pageSize: 1 }),
     services.monitors.listMonitors(workspace.id, {}, { page: 1, pageSize: 1 }),
+    services.workspaceAI.getSummary(workspace.id),
   ]);
   const base = `/w/${slug}`;
   const maxScoreCount = Math.max(1, ...stats.scoreDistribution.map((entry) => entry.count));
@@ -26,7 +27,7 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
   const steps = [
     { done: projects.total > 0, label: "Describe your product", href: `${base}/projects/new` },
     { done: monitors.total > 0, label: "Create a monitor", href: `${base}/monitors/new` },
-    { done: services.ai.configured, label: "Configure AI scoring", href: `${base}/settings` },
+    { done: ai.active !== null, label: "Set up AI scoring", href: `${base}/settings` },
     { done: stats.totalLeads > 0, label: "Discover your first leads", href: `${base}/monitors` },
   ];
 

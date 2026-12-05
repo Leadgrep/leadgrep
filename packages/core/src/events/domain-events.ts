@@ -27,6 +27,15 @@ export interface LeadStatusChangedEvent {
   occurredAt: Date;
 }
 
+export interface LeadReplyGeneratedEvent {
+  type: "lead.reply_generated";
+  workspaceId: Id;
+  leadId: Id;
+  actorUserId: Id | null;
+  model: string;
+  occurredAt: Date;
+}
+
 export interface MonitorRunFinishedEvent {
   type: "monitor_run.finished";
   workspaceId: Id;
@@ -38,7 +47,8 @@ export interface MonitorRunFinishedEvent {
   occurredAt: Date;
 }
 
-export type DomainEvent = LeadsDiscoveredEvent | LeadStatusChangedEvent | MonitorRunFinishedEvent;
+export type DomainEvent =
+  LeadsDiscoveredEvent | LeadStatusChangedEvent | LeadReplyGeneratedEvent | MonitorRunFinishedEvent;
 
 export interface EventPublisher {
   publish(event: DomainEvent): Promise<void>;

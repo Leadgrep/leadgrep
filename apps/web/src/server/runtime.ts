@@ -8,6 +8,8 @@ import { createJsonLogger } from "./logger";
 
 /** API write requests per user per minute. */
 const WRITE_LIMIT_PER_MINUTE = 120;
+/** AI reply drafts per user per minute. */
+const AI_LIMIT_PER_MINUTE = 10;
 
 // Survives hot reloads in development, so connections are not leaked on every edit.
 const globalStore = globalThis as typeof globalThis & { __leadgrepContainer?: ServerContainer };
@@ -39,6 +41,11 @@ function buildContainer(): ServerContainer {
       limit: WRITE_LIMIT_PER_MINUTE,
       windowMs: 60_000,
       prefix: "leadgrep:ratelimit:api-write:",
+    }),
+    aiRateLimiter: createRedisRateLimiter(redis, {
+      limit: AI_LIMIT_PER_MINUTE,
+      windowMs: 60_000,
+      prefix: "leadgrep:ratelimit:ai-reply:",
     }),
     logger,
   });

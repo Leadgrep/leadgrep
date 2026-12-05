@@ -1,5 +1,6 @@
-import { AuthenticationError, AuthorizationError } from "@leadgrep/auth";
-import { BusinessValidationError, isDomainError, type Logger } from "@leadgrep/core";
+import { isAIError, type AIError } from "@leadgrep/ai";
+import { isAuthenticationError, isAuthorizationError } from "@leadgrep/auth";
+import { isDomainError, type Logger } from "@leadgrep/core";
 
 export type FieldErrors = Record<string, string[]>;
 
@@ -72,21 +73,47 @@ export function toErrorResponse(error: unknown, logger: Logger): Response {
       },
     );
   }
-  if (error instanceof AuthenticationError) {
+  // Type guards, not `instanceof`: see the note on DomainError in @leadgrep/core.
+  if (isAuthenticationError(error)) {
     return Response.json(body("unauthenticated", error.message), { status: 401 });
   }
-  if (error instanceof AuthorizationError) {
+  if (isAuthorizationError(error)) {
     return Response.json(body(error.code, error.message), { status: error.status });
   }
+  if (isAIError(error)) return aiErrorResponse(error, logger);
   if (isDomainError(error)) {
-    const fields =
-      error instanceof BusinessValidationError && error.field
-        ? { [error.field]: [error.message] }
-        : undefined;
+    const field = error.code === "validation_failed" ? (error as { field?: unknown }).field : null;
+    const fields = typeof field === "string" && field ? { [field]: [error.message] } : undefined;
     return Response.json(body(error.code, error.message, fields), { status: error.status });
   }
   logger.error({ err: error }, "Unhandled API error");
   return Response.json(body("internal_error", "Something went wrong. Please try again."), {
     status: 500,
+  });
+}
+
+/** HTTP status per AI failure: the provider's own problems are a bad gateway (502). */
+const AI_ERROR_STATUS: Record<AIError["kind"], number> = {
+  rate_limited: 429,
+  unavailable: 503,
+  not_configured: 503,
+  authentication: 502,
+  invalid_request: 502,
+  invalid_response: 502,
+};
+
+/** AI provider errors carry messages written to be shown (never keys, prompts or post text). */
+function aiErrorResponse(error: AIError, logger: Logger): Response {
+  logger.warn(
+    { provider: error.provider, kind: error.kind, status: error.status },
+    "AI request failed",
+  );
+  const retryAfter =
+    error.retryAfterMs === undefined
+      ? undefined
+      : Math.max(1, Math.ceil(error.retryAfterMs / 1000));
+  return Response.json(body(`ai_${error.kind}`, error.message), {
+    status: AI_ERROR_STATUS[error.kind],
+    headers: retryAfter === undefined ? undefined : { "retry-after": String(retryAfter) },
   });
 }

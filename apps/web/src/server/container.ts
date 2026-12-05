@@ -1,4 +1,10 @@
-import { describeAIConfiguration, type AIConfiguration, type AIEnvironment } from "@leadgrep/ai";
+import {
+  createAIServiceFactory,
+  createServerAIServices,
+  describeAIConfiguration,
+  type AIConfiguration,
+  type AIEnvironment,
+} from "@leadgrep/ai";
 import {
   createAuth,
   createDatabaseMembershipLookup,
@@ -13,7 +19,9 @@ import {
   createProjectService,
   createProviderCredentialService,
   createStatisticsService,
+  createWorkspaceAIService,
   createWorkspaceService,
+  type AIServiceFactory,
   type DiscoveryQueue,
   type LeadService,
   type Logger,
@@ -21,11 +29,15 @@ import {
   type ProjectService,
   type ProviderCredentialService,
   type StatisticsService,
+  type WorkspaceAIService,
   type WorkspaceService,
 } from "@leadgrep/core";
 import { createRepositories, createUnitOfWork, type Database } from "@leadgrep/database";
 import { createBuiltinProviderRegistry, type ProviderRegistry } from "@leadgrep/providers";
 import { createCredentialCipher, type RateLimiter } from "@leadgrep/security";
+
+/** A reply draft is generated while the user waits; give up well before proxies time out. */
+const REPLY_TIMEOUT_MS = 45_000;
 
 /** Everything the web app's server code needs. Built once per process (see runtime.ts). */
 export interface ServerContainer {
@@ -38,11 +50,18 @@ export interface ServerContainer {
   leads: LeadService;
   credentials: ProviderCredentialService;
   statistics: StatisticsService;
+  /** Each workspace's own AI key (bring your own key), with the server's key as the fallback. */
+  workspaceAI: WorkspaceAIService;
   providers: ProviderRegistry;
-  /** AI scoring status, derived from the shared AI_* environment (scoring runs in the worker). */
+  /**
+   * The server-wide AI key's status (AI_* environment). Workspaces may use their own key instead;
+   * see `workspaceAI`. Scoring runs in the worker; reply drafting runs here, in the request.
+   */
   ai: AIConfiguration;
   /** Per-user limit on API write requests. */
   writeRateLimiter: RateLimiter;
+  /** Per-user limit on AI reply drafts, which cost money on the deployment's AI account. */
+  aiRateLimiter: RateLimiter;
   logger: Logger;
   /** Origins allowed to send state-changing API requests (the app's own origin). */
   trustedOrigins: string[];
@@ -61,6 +80,9 @@ export interface ServerContainerOptions {
   /** Needed for "run now". Without it, run-now requests fail with a clear error. */
   queue?: DiscoveryQueue;
   writeRateLimiter: RateLimiter;
+  aiRateLimiter: RateLimiter;
+  /** Builds AI clients for a key. Default: the real Gemini/OpenAI adapters. */
+  aiFactory?: AIServiceFactory;
   logger: Logger;
   /** Better Auth's own sign-in/sign-up rate limiting. Default true; disable only in tests. */
   authRateLimit?: boolean;
@@ -78,6 +100,15 @@ export function createServerContainer(options: ServerContainerOptions): ServerCo
     rateLimit: options.authRateLimit ?? true,
   });
 
+  const aiFactory = options.aiFactory ?? createAIServiceFactory({ timeoutMs: REPLY_TIMEOUT_MS });
+  const workspaceAI = createWorkspaceAIService({
+    repositories,
+    cipher,
+    factory: aiFactory,
+    server: createServerAIServices(options.ai, aiFactory),
+    logger: options.logger,
+  });
+
   return {
     auth,
     sessions: createSessionProvider(auth),
@@ -85,12 +116,19 @@ export function createServerContainer(options: ServerContainerOptions): ServerCo
     workspaces: createWorkspaceService({ repositories }),
     projects: createProjectService({ repositories }),
     monitors: createMonitorService({ repositories, providers, queue: options.queue }),
-    leads: createLeadService({ repositories, unitOfWork, logger: options.logger }),
+    leads: createLeadService({
+      repositories,
+      unitOfWork,
+      logger: options.logger,
+      ai: workspaceAI.resolver,
+    }),
     credentials: createProviderCredentialService({ repositories, providers, cipher }),
     statistics: createStatisticsService({ repositories }),
+    workspaceAI,
     providers,
     ai: describeAIConfiguration(options.ai),
     writeRateLimiter: options.writeRateLimiter,
+    aiRateLimiter: options.aiRateLimiter,
     logger: options.logger,
     trustedOrigins: [new URL(options.appUrl).origin],
   };

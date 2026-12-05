@@ -45,6 +45,8 @@ All endpoints are under `/api/v1` and need a session cookie. Responses are `{ "d
 | `/workspaces/:id/monitors/:monitorId/runs`               | GET                            |
 | `/workspaces/:id/leads[/:leadId]`                        | GET / GET, PATCH (status)      |
 | `/workspaces/:id/leads/:leadId/events`                   | GET                            |
+| `/workspaces/:id/leads/:leadId/generate-reply`           | POST (AI reply draft)          |
+| `/workspaces/:id/ai`                                     | GET, PUT, DELETE (AI key)      |
 | `/workspaces/:id/providers`                              | GET                            |
 | `/workspaces/:id/providers/:providerId/credentials`      | PUT, DELETE                    |
 | `/workspaces/:id/providers/:providerId/validate`         | POST                           |
