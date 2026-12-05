@@ -5,6 +5,9 @@
   "description": "LeadGrep background worker (BullMQ): monitor scheduling, provider search, AI scoring.",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsdown",

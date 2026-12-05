@@ -237,11 +237,50 @@ and the small-screen menu (in a 400 px frame). No console errors. Two bugs found
 - `next dev` uses port 3000; if it is taken, set `APP_URL` to the port Next picks, otherwise API writes
   are refused as cross-origin.
 
+## Phase 8: Deployment (done)
+
+Spec **Phase 8**: Dockerfiles and production compose.
+
+### Completed
+
+- `apps/web/Dockerfile`: multi-stage (`turbo prune` → pnpm install with a cache mount → `next build`
+  standalone), runs `node apps/web/server.js` as `node` on `node:26-alpine`, health check on `/api/health`.
+- `apps/worker/Dockerfile`: same pruning, then `pnpm deploy --prod --legacy` for a production-only
+  folder; health check on `/health`. The image also runs migrations (`migrate-cli.js`).
+- `docker-compose.yml`: `postgres`, `redis` (not published on the host), one-off `migrate`, then `web`
+  and `worker`. Required secrets (`POSTGRES_PASSWORD`, `AUTH_SECRET`, `ENCRYPTION_KEY`) fail fast when
+  missing; `pull_policy: build` so the app images are never pulled from a registry by name.
+- `.env.example`: `POSTGRES_PASSWORD`, `WEB_PORT`. `.dockerignore` extended.
+- Docs: `docs/deployment.md` (configuration, HTTPS/`APP_URL`, upgrades, backups, health checks); README
+  self-hosting section, status and local setup steps corrected.
+- `pnpm dev` fixes found on the way: Turborepo `concurrency` 20 (12 persistent dev tasks), package
+  watchers use `tsdown --watch --no-clean` so they don't delete `dist` while the apps load it.
+
+### Bugs found by the Docker build
+
+- `/onboarding` failed to prerender without environment variables: `getSession` read the server
+  environment before `headers()`. Local builds only passed because the root `.env` was present.
+- `/w` redirected to `http://0.0.0.0:3000/...` (the container's bind address): it now sends a relative
+  `Location`.
+
+### Validation results (2026-12-05)
+
+| Check                                                               | Result                                                                                           |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Image builds without `.env` or secrets                              | ✅ web 323 MB, worker 309 MB (no dev dependencies in the worker image)                           |
+| `docker compose up` (fresh volumes)                                 | ✅ migrate exits 0 (218 ms), web and worker healthy, worker health reports database and Redis ok |
+| End to end in containers                                            | ✅ sign up → workspace → project → monitor → run now: 36 posts fetched, 3 leads scored by Gemini |
+| Re-running `up`                                                     | ✅ migrations are a no-op (43 ms)                                                                |
+| `docker compose stop worker`                                        | ✅ graceful ("waiting for active jobs" → stopped)                                                |
+| Missing `POSTGRES_PASSWORD`                                         | ✅ compose refuses to start with a clear message                                                 |
+| lint, typecheck, format, unit tests, web + worker integration tests | ✅                                                                                               |
+
+The test stack ran as a separate compose project and was removed with its volumes afterwards.
+
 ## Next step
 
 Following the spec's numbering, what is left:
 
 1. Spec Phase 4: remaining providers (Reddit, X, LinkedIn via Apify, Firecrawl).
 2. Spec Phase 7: AI reply generation.
-3. Spec Phase 8: Dockerfiles and production compose.
-4. Spec Phases 9–10: CI, remaining docs, final validation.
+3. Spec Phases 9–10: CI (including building both Docker images), remaining docs, final validation.

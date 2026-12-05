@@ -11,8 +11,15 @@ import { getContainer } from "./runtime";
  * the server. Pages never trust ids from the URL without going through `requireWorkspace`.
  */
 
-/** The current session, read once per request. */
-export const getSession = cache(async () => getContainer().sessions.getSession(await headers()));
+/**
+ * The current session, read once per request. `headers()` comes first: while prerendering it is what
+ * marks the page as request-specific, before anything reads the server environment (which is not
+ * available at build time, e.g. in the Docker image build).
+ */
+export const getSession = cache(async () => {
+  const requestHeaders = await headers();
+  return getContainer().sessions.getSession(requestHeaders);
+});
 
 export async function requireUser() {
   const session = await getSession();

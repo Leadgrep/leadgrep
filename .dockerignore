@@ -9,3 +9,8 @@
 .env.*
 !.env.example
 docs
+**/*.tsbuildinfo
+**/next-env.d.ts
+.claude
+.vscode
+.idea

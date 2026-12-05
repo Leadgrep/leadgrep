@@ -1,13 +1,12 @@
 # LeadGrep
 
-**Open-source social intent lead discovery.** LeadGrep monitors public conversations
-(Hacker News, Reddit, X, LinkedIn via compatible providers, and the open web) for people
-describing problems your product solves, scores their buying intent with AI, and
-collects qualified opportunities in a single lead inbox.
+**Open-source social intent lead discovery.** LeadGrep monitors public conversations for people
+describing problems your product solves, scores their buying intent with AI, and collects
+qualified opportunities in a single lead inbox.
 
-> **Status: early development.** The monorepo foundation is in place; the discovery
-> pipeline, providers, AI scoring and dashboard are being implemented. See
-> [`docs/implementation-status.md`](docs/implementation-status.md).
+> **Status: early development.** Hacker News discovery, AI scoring (Gemini or OpenAI), the web app
+> and Docker deployment work today. Reddit, X, LinkedIn (via compatible providers) and the open web
+> are being added. See [`docs/implementation-status.md`](docs/implementation-status.md).
 
 ## Self-hosted vs. managed cloud
 
@@ -48,14 +47,26 @@ infra/          Docker, scripts, monitoring
 docs/           documentation
 ```
 
+## Self-hosting with Docker
+
+```bash
+cp .env.example .env    # set POSTGRES_PASSWORD, AUTH_SECRET, ENCRYPTION_KEY, APP_URL and an AI key
+docker compose up -d --build
+```
+
+Open `APP_URL` (default http://localhost:3000) and create an account. Migrations run automatically.
+See [`docs/deployment.md`](docs/deployment.md) for configuration, HTTPS, upgrades and backups.
+
 ## Local development
 
-Requirements: Node.js 24+ (see `.nvmrc`), pnpm 10 (`corepack enable`), Docker (for PostgreSQL and Redis).
+Requirements: Node.js 24+ (see `.nvmrc`), pnpm 10, Docker (for PostgreSQL and Redis).
 
 ```bash
 cp .env.example .env          # then set AUTH_SECRET and ENCRYPTION_KEY
 docker compose -f docker-compose.dev.yml up -d
 pnpm install
+pnpm build                    # build the shared packages once
+pnpm db:migrate
 pnpm dev                      # web on http://localhost:3000 + worker
 ```
 

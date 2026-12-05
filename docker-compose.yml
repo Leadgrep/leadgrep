@@ -1,0 +1,115 @@
+# Self-hosted LeadGrep: web app, worker, PostgreSQL and Redis.
+#
+#   cp .env.example .env      # then set the values marked "required for docker compose"
+#   docker compose up -d --build
+#   docker compose logs -f web worker
+#   docker compose down       # stop (data kept); add -v to delete the data
+#
+# Migrations run automatically (the one-off "migrate" service) before the web app and worker start.
+# PostgreSQL and Redis are not published on the host; only the web app is.
+# For local development use docker-compose.dev.yml and `pnpm dev` instead.
+
+name: leadgrep
+
+x-app-environment: &app-environment
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  APP_URL: ${APP_URL:-http://localhost:3000}
+  DATABASE_URL: postgresql://leadgrep:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, see .env.example}@postgres:5432/leadgrep
+  REDIS_URL: redis://redis:6379
+  AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required, see .env.example}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required, see .env.example}
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  AI_MODEL: ${AI_MODEL:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
+  REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
+  REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
+  TWITTER_API_PROVIDER: ${TWITTER_API_PROVIDER:-}
+  TWITTER_API_KEY: ${TWITTER_API_KEY:-}
+  APIFY_API_TOKEN: ${APIFY_API_TOKEN:-}
+  APIFY_LINKEDIN_ACTOR_ID: ${APIFY_LINKEDIN_ACTOR_ID:-}
+  FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: leadgrep-web
+    pull_policy: build
+    restart: unless-stopped
+    environment: *app-environment
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    image: leadgrep-worker
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      <<: *app-environment
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+    # Running jobs get time to finish (or be handed back to the queue) on shutdown.
+    stop_grace_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Applies pending database migrations, then exits. Safe to run on every start.
+  migrate:
+    image: leadgrep-worker
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: "no"
+    command: ["node", "node_modules/@leadgrep/database/dist/migrate-cli.js"]
+    environment:
+      DATABASE_URL: postgresql://leadgrep:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, see .env.example}@postgres:5432/leadgrep
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leadgrep
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, see .env.example}
+      POSTGRES_DB: leadgrep
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadgrep -d leadgrep"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # BullMQ requires noeviction so queued jobs are never evicted.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:

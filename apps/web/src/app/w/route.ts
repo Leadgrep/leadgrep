@@ -11,5 +11,7 @@ export async function GET(request: Request): Promise<Response> {
     : await container.memberships
         .listUserWorkspaces(session.user.id)
         .then((workspaces) => (workspaces[0] ? `/w/${workspaces[0].slug}` : "/onboarding"));
-  return Response.redirect(new URL(target, request.url), 307);
+  // A relative Location: behind Docker or a proxy, request.url holds the server's bind address
+  // (e.g. http://0.0.0.0:3000), not the address the browser used.
+  return new Response(null, { status: 307, headers: { location: target } });
 }
