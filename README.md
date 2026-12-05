@@ -1,5 +1,7 @@
 # LeadGrep
 
+[![CI](https://github.com/Leadgrep/leadgrep/actions/workflows/ci.yml/badge.svg)](https://github.com/Leadgrep/leadgrep/actions/workflows/ci.yml)
+
 **Open-source social intent lead discovery.** LeadGrep monitors public conversations for people
 describing problems your product solves, scores their buying intent with AI, and collects
 qualified opportunities in a single lead inbox.

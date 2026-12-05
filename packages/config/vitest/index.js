@@ -18,6 +18,8 @@ export function createVitestConfig(packageDir) {
   const rootEnv = existsSync(rootEnvFile)
     ? /** @type {Record<string, string>} */ (parseEnv(readFileSync(rootEnvFile, "utf8")))
     : {};
+  const integrationEnv = { ...rootEnv, ...filterDefined(process.env) };
+  assertRequiredServices(integrationEnv);
 
   return defineConfig({
     test: {
@@ -36,7 +38,7 @@ export function createVitestConfig(packageDir) {
             root: packageDir,
             include: ["src/**/*.integration.test.ts"],
             // Real environment variables win over the .env file.
-            env: { ...rootEnv, ...filterDefined(process.env) },
+            env: integrationEnv,
             testTimeout: 30_000,
             hookTimeout: 60_000,
           },
@@ -44,6 +46,25 @@ export function createVitestConfig(packageDir) {
       ],
     },
   });
+}
+
+/** Variables the integration tests need; without them the tests skip themselves. */
+const SERVICE_VARIABLES = ["DATABASE_URL", "REDIS_URL", "ENCRYPTION_KEY"];
+
+/**
+ * Integration tests skip when PostgreSQL/Redis are not configured, so a run without them still
+ * "passes". CI sets LEADGREP_REQUIRE_SERVICES=1 to turn a missing variable into a failure instead.
+ *
+ * @param {Record<string, string>} env
+ */
+function assertRequiredServices(env) {
+  if (process.env.LEADGREP_REQUIRE_SERVICES !== "1") return;
+  const missing = SERVICE_VARIABLES.filter((name) => !env[name]);
+  if (missing.length > 0) {
+    throw new Error(
+      `LEADGREP_REQUIRE_SERVICES=1 but ${missing.join(", ")} not set: integration tests would be skipped`,
+    );
+  }
 }
 
 /** @param {NodeJS.ProcessEnv} env */

@@ -277,10 +277,52 @@ Spec **Phase 8**: Dockerfiles and production compose.
 
 The test stack ran as a separate compose project and was removed with its volumes afterwards.
 
+## Phase 9: Continuous integration (done)
+
+Spec **Phase 9**, done before spec Phases 4 (remaining providers) and 7 (reply generation) so that
+those are built with CI in place.
+
+### Completed
+
+- `.github/workflows/ci.yml`, three jobs on pushes to `main` and pull requests:
+  - `check`: format check, build, lint, typecheck, unit tests; Node 26 and Node 24.
+  - `integration`: `pnpm test:integration` with PostgreSQL 17 and Redis 7 service containers and
+    secrets generated per run (masked).
+  - `docker`: builds both images with the GitHub Actions layer cache, then runs the Compose smoke test.
+- `infra/scripts/docker-smoke-test.sh`: starts `docker-compose.yml` from the built images as a
+  separate project with generated secrets, checks `migrate` exit code, web and worker health, `/`,
+  `/sign-in`, `/sign-up`, the relative `/w` redirect, and sign-up → `/api/v1/me`; prints logs on
+  failure and always removes containers and volumes.
+- `LEADGREP_REQUIRE_SERVICES=1` (shared Vitest config): a missing `DATABASE_URL`, `REDIS_URL` or
+  `ENCRYPTION_KEY` fails the integration run instead of silently skipping every test. Added to the
+  `test:integration` env in `turbo.json` (strict env mode would otherwise filter it out).
+- Least-privilege workflow (`contents: read`, no repository secrets, `persist-credentials: false`),
+  actions pinned to commit SHAs, `.github/dependabot.yml` for weekly action updates, concurrency
+  cancels superseded runs.
+- Docs: CI section in `docs/development.md`, README badge, CONTRIBUTING checklist.
+
+### Validation results (2026-12-06, local; GitHub Actions not yet run)
+
+| Check                                                                     | Result                                                               |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `check` job commands without `.env`                                       | ✅ format check; 48 turbo tasks (build, lint, typecheck, unit tests) |
+| `integration` job commands without `.env`, env vars only                  | ✅ 22 tasks, 51 tests passed; only the 2 opt-in live tests skipped   |
+| `LEADGREP_REQUIRE_SERVICES=1` with `REDIS_URL` empty                      | ✅ fails with a clear startup error                                  |
+| Smoke test against the Phase 8 images                                     | ✅ passed in 21 s; containers and volumes removed afterwards         |
+| Smoke test with the web image missing                                     | ✅ exits 1, prints service logs, cleans up                           |
+| Workflow YAML parses; pinned SHAs resolved from the actions' release tags | ✅                                                                   |
+
+### Notes
+
+- Not verifiable locally: the Node 24 leg, the GitHub Actions cache, and the runners themselves. The
+  first run on GitHub is the real check.
+- The live tests need API keys and the network; they stay manual (`LEADGREP_LIVE_TESTS=1`).
+
 ## Next step
 
-Following the spec's numbering, what is left:
+What is left of the spec:
 
-1. Spec Phase 4: remaining providers (Reddit, X, LinkedIn via Apify, Firecrawl).
-2. Spec Phase 7: AI reply generation.
-3. Spec Phases 9–10: CI (including building both Docker images), remaining docs, final validation.
+1. Spec Phase 7: AI reply generation.
+2. Spec Phase 4: remaining providers (Reddit, X, LinkedIn via Apify, Firecrawl); needs the user's keys
+   to validate against the real APIs.
+3. Spec Phase 10: remaining docs and final validation.

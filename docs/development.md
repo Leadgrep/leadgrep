@@ -112,3 +112,28 @@ handlers directly with a real database and Better Auth sessions; the queue is a 
 
 Integration tests create a temporary database per test file (`leadgrep_test_*`, dropped afterwards) and
 use random BullMQ prefixes (`leadgrep-test-*`, obliterated afterwards), so they never touch dev data.
+
+Integration tests skip themselves when `DATABASE_URL`, `REDIS_URL` or `ENCRYPTION_KEY` is missing.
+`LEADGREP_REQUIRE_SERVICES=1` turns that into a startup error instead (CI sets it).
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on every pull request:
+
+| Job           | What it runs                                                                                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`       | `pnpm format:check`, then `build`, `lint`, `typecheck` and unit tests, on Node 26 (`.nvmrc`) and Node 24 (the oldest `engines` allows)                                            |
+| `integration` | `pnpm test:integration` against PostgreSQL 17 and Redis 7 service containers, with per-run secrets and `LEADGREP_REQUIRE_SERVICES=1`                                              |
+| `docker`      | Builds both images (layer cache in GitHub Actions), then `infra/scripts/docker-smoke-test.sh` starts `docker-compose.yml` and checks health, pages, the `/w` redirect and sign-up |
+
+No repository secrets are used, so CI runs the same for pull requests from forks. The live tests
+(`LEADGREP_LIVE_TESTS=1`, real Hacker News and AI APIs) are not part of CI. Third-party actions are
+pinned to commit SHAs; Dependabot (`.github/dependabot.yml`) proposes updates weekly.
+
+Run the smoke test locally after building the images:
+
+```bash
+docker build -f apps/web/Dockerfile -t leadgrep-web .
+docker build -f apps/worker/Dockerfile -t leadgrep-worker .
+bash infra/scripts/docker-smoke-test.sh   # separate "leadgrep-smoke" project, port 3080, ignores .env
+```

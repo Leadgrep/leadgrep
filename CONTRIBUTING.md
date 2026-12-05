@@ -17,4 +17,6 @@ See [`docs/development.md`](docs/development.md).
 - Business logic belongs in `packages/core`, not in route handlers or React components.
 - Shared `@leadgrep/*` packages must not import Next.js, React or anything in `apps/`.
 - Never commit secrets, real API keys, or fake data presented as real.
-- Add tests alongside features; run `pnpm lint && pnpm typecheck && pnpm test && pnpm build` before opening a PR.
+- Add tests alongside features; run `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+  (and `pnpm test:integration` when touching the database, queues or API) before opening a PR. CI runs
+  the same checks plus the Docker images; see [`docs/development.md`](docs/development.md#continuous-integration).
