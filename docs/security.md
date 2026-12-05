@@ -15,6 +15,11 @@
 - Credentials are stored only in `provider_credentials.encrypted_*` columns and are never returned
   to the browser (`ProviderConnectionSummary` carries no secret material).
 - Back up `ENCRYPTION_KEY` separately from the database. Without it, stored credentials cannot be recovered.
+- Installation-wide keys from the environment (`TWITTER_API_KEY`) are used only by the worker when a
+  workspace has not stored its own. The web app only learns that one exists (`serverConfigured`), never
+  its value.
+- Provider keys travel only in request headers (twitterapi.io: `x-api-key`), never in URLs, and
+  provider error messages never include them.
 
 ## Authentication
 

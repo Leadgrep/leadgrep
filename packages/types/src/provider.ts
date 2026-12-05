@@ -104,7 +104,10 @@ export interface ProviderCredentialRecord {
 /** Browser-safe view of a provider connection — contains no secret material. */
 export interface ProviderConnectionSummary {
   provider: ProviderId;
+  /** The workspace stored its own credentials. */
   connected: boolean;
+  /** The installation has credentials for this provider (environment); used when not `connected`. */
+  serverConfigured: boolean;
   status: ProviderCredentialStatus | null;
   lastValidatedAt: Date | null;
   configuration: JsonObject;

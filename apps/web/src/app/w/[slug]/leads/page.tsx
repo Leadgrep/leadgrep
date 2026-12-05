@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INTENT_CATEGORY_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
+import { providerName } from "@/server/providers";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Lead inbox" };
@@ -148,7 +149,12 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
       ) : (
         <ul className="space-y-3">
           {result.items.map((lead) => (
-            <LeadRow key={lead.id} lead={lead} href={`${base}/${lead.id}`} />
+            <LeadRow
+              key={lead.id}
+              lead={lead}
+              href={`${base}/${lead.id}`}
+              source={providerName(services, lead.provider)}
+            />
           ))}
         </ul>
       )}
@@ -164,7 +170,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
   );
 }
 
-function LeadRow({ lead, href }: { lead: Lead; href: string }) {
+function LeadRow({ lead, href, source }: { lead: Lead; href: string; source: string }) {
   const storyTitle = typeof lead.metadata.storyTitle === "string" ? lead.metadata.storyTitle : null;
   return (
     <li>
@@ -181,7 +187,7 @@ function LeadRow({ lead, href }: { lead: Lead; href: string }) {
             <p className="line-clamp-2 text-sm text-muted-foreground">{lead.content}</p>
           ) : null}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span>{lead.provider}</span>
+            <span>{source}</span>
             {lead.authorHandle ? <span>@{lead.authorHandle}</span> : null}
             <LocalTime value={lead.publishedAt ?? lead.discoveredAt} mode="relative" />
             {lead.intentCategory ? (

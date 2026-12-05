@@ -35,6 +35,7 @@ function buildContainer(): ServerContainer {
     appUrl: env.APP_URL,
     encryptionKey: env.ENCRYPTION_KEY,
     ai: env,
+    providerEnv: env,
     enableMockProvider: env.ENABLE_MOCK_PROVIDER,
     queue: createDiscoveryQueue(createQueues(redis)),
     writeRateLimiter: createRedisRateLimiter(redis, {

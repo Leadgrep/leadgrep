@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LEAD_STATUS_LABELS, RUN_STATUS_LABELS } from "@/lib/format";
+import { providerName } from "@/server/providers";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -172,7 +173,7 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
                           {run.monitorName}
                         </Link>
                       </td>
-                      <td className="py-2">{run.provider}</td>
+                      <td className="py-2">{providerName(services, run.provider)}</td>
                       <td className="py-2">
                         <Badge variant={run.status === "failed" ? "destructive" : "secondary"}>
                           {RUN_STATUS_LABELS[run.status]}

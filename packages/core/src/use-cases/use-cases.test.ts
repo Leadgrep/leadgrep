@@ -646,6 +646,22 @@ describe("provider credentials", () => {
   });
   const providers = lookup(provider("hackernews"), reddit);
 
+  it("reports providers that have an installation-wide key", async () => {
+    const service = createProviderCredentialService({
+      repositories,
+      providers,
+      cipher: testCipher,
+      serverCredentials: (id) => (id === "reddit" ? { apiKey: "server-key" } : undefined),
+    });
+    const connections = await service.listConnections(workspaceId);
+    expect(connections.find((c) => c.provider === "reddit")).toMatchObject({
+      connected: false,
+      serverConfigured: true,
+    });
+    expect(connections.find((c) => c.provider === "hackernews")?.serverConfigured).toBe(false);
+    expect(JSON.stringify(connections)).not.toContain("server-key");
+  });
+
   it("encrypts secrets bound to workspace/provider and never returns them", async () => {
     const service = createProviderCredentialService({
       repositories,
@@ -661,6 +677,7 @@ describe("provider credentials", () => {
     expect(summary).toEqual({
       provider: "reddit",
       connected: true,
+      serverConfigured: false,
       status: "unvalidated",
       lastValidatedAt: null,
       configuration: { userAgent: "leadgrep/0.1" },

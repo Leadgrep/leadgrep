@@ -64,7 +64,7 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
 const SOURCES = [
   { name: "Hacker News", available: true },
   { name: "Reddit", available: false },
-  { name: "X", available: false },
+  { name: "X", available: true },
   { name: "LinkedIn", available: false },
   { name: "The open web", available: false },
 ];
@@ -270,7 +270,7 @@ function Sources() {
         <div>
           <h2 className="font-medium">Sources</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Hacker News is live today. More sources are being built in the open.
+            Hacker News and X are live today. More sources are being built in the open.
           </p>
         </div>
         <ul className="flex flex-wrap gap-2">

@@ -45,6 +45,8 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
                       ? STATUS_LABELS[provider.connection.status]
                       : "Connected"}
                   </Badge>
+                ) : provider.connection.serverConfigured ? (
+                  <Badge variant="secondary">Server key</Badge>
                 ) : (
                   <Badge variant="outline">Not connected</Badge>
                 )}
@@ -64,6 +66,14 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
                   {note}
                 </p>
               ))}
+              {provider.requiresCredentials &&
+              provider.connection.serverConfigured &&
+              !provider.connection.connected ? (
+                <p>
+                  This installation has a key for {provider.displayName}, so monitors can use it
+                  now. Add this workspace&apos;s own key below to use a separate account instead.
+                </p>
+              ) : null}
               {provider.connection.lastValidatedAt ? (
                 <p className="text-xs text-muted-foreground">
                   Last tested{" "}

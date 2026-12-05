@@ -8,7 +8,7 @@ import { MonitorForm } from "@/components/monitors/monitor-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatInterval, RUN_STATUS_LABELS } from "@/lib/format";
-import { getMonitorFormOptions } from "@/server/providers";
+import { getMonitorFormOptions, providerName } from "@/server/providers";
 import { loadOrNotFound, requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Monitor" };
@@ -106,7 +106,7 @@ export default async function MonitorPage({
                       <td className="py-2">
                         <LocalTime value={run.startedAt} />
                       </td>
-                      <td className="py-2">{run.provider}</td>
+                      <td className="py-2">{providerName(services, run.provider)}</td>
                       <td className="py-2">
                         <Badge variant={run.status === "failed" ? "destructive" : "secondary"}>
                           {RUN_STATUS_LABELS[run.status]}

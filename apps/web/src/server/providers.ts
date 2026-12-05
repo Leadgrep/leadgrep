@@ -26,6 +26,7 @@ export async function listProviderSettings(
     connection: connections.get(provider.id) ?? {
       provider: provider.id,
       connected: false,
+      serverConfigured: false,
       status: null,
       lastValidatedAt: null,
       configuration: {},
@@ -42,7 +43,10 @@ export async function getMonitorFormOptions(container: ServerContainer, workspac
   return {
     projects: projects.items.map(({ id, name, keywords }) => ({ id, name, keywords })),
     providers: providers.map((provider) => {
-      const ready = !provider.requiresCredentials || provider.connection.connected;
+      const ready =
+        !provider.requiresCredentials ||
+        provider.connection.connected ||
+        provider.connection.serverConfigured;
       const note =
         provider.id === "mock"
           ? "Development only: generates fake posts labelled [MOCK DATA]."
@@ -52,4 +56,9 @@ export async function getMonitorFormOptions(container: ServerContainer, workspac
       return { id: provider.id, displayName: provider.displayName, ready, note };
     }),
   };
+}
+
+/** A provider's display name ("X (Twitter)"), or its id when it is no longer installed. */
+export function providerName(container: ServerContainer, providerId: string): string {
+  return container.providers.find(providerId)?.displayName ?? providerId;
 }

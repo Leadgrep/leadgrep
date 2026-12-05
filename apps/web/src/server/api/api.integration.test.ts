@@ -732,7 +732,31 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           requiresCredentials: false,
           connection: expect.objectContaining({ connected: false }),
         }),
+        expect.objectContaining({
+          id: "x",
+          requiresCredentials: true,
+          connection: expect.objectContaining({ connected: false, serverConfigured: false }),
+        }),
       ]);
+
+      // A key in the server's environment is reported, never returned.
+      const serverKey = "twitterapi-server-SECRET-key";
+      setContainerForTesting(
+        createServerContainer({ ...containerOptions, providerEnv: { TWITTER_API_KEY: serverKey } }),
+      );
+      try {
+        const withServerKey = await call(providersRoute.GET, {
+          cookie: ada,
+          params: { workspaceId: workspaceA },
+        });
+        expect(withServerKey.json.data[1].connection).toMatchObject({
+          connected: false,
+          serverConfigured: true,
+        });
+        expect(JSON.stringify(withServerKey.json)).not.toContain(serverKey);
+      } finally {
+        setContainerForTesting(container);
+      }
       const put = await call(credentialsRoute.PUT, {
         cookie: ada,
         method: "PUT",

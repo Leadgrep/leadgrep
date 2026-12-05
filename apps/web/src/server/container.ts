@@ -33,7 +33,12 @@ import {
   type WorkspaceService,
 } from "@leadgrep/core";
 import { createRepositories, createUnitOfWork, type Database } from "@leadgrep/database";
-import { createBuiltinProviderRegistry, type ProviderRegistry } from "@leadgrep/providers";
+import {
+  createBuiltinProviderRegistry,
+  createServerProviderCredentials,
+  type ProviderEnvironment,
+  type ProviderRegistry,
+} from "@leadgrep/providers";
 import { createCredentialCipher, type RateLimiter } from "@leadgrep/security";
 
 /** A reply draft is generated while the user waits; give up well before proxies time out. */
@@ -83,6 +88,8 @@ export interface ServerContainerOptions {
   aiRateLimiter: RateLimiter;
   /** Builds AI clients for a key. Default: the real Gemini/OpenAI adapters. */
   aiFactory?: AIServiceFactory;
+  /** Provider keys set for the whole installation (shown as "server key" in provider settings). */
+  providerEnv?: ProviderEnvironment;
   logger: Logger;
   /** Better Auth's own sign-in/sign-up rate limiting. Default true; disable only in tests. */
   authRateLimit?: boolean;
@@ -122,7 +129,12 @@ export function createServerContainer(options: ServerContainerOptions): ServerCo
       logger: options.logger,
       ai: workspaceAI.resolver,
     }),
-    credentials: createProviderCredentialService({ repositories, providers, cipher }),
+    credentials: createProviderCredentialService({
+      repositories,
+      providers,
+      cipher,
+      serverCredentials: createServerProviderCredentials(options.providerEnv ?? {}),
+    }),
     statistics: createStatisticsService({ repositories }),
     workspaceAI,
     providers,

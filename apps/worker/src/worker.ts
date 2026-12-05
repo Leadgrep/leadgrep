@@ -15,7 +15,11 @@ import {
 } from "@leadgrep/core";
 import { createDatabase, createRepositories, createUnitOfWork, sql } from "@leadgrep/database";
 import type { WorkerEnv } from "@leadgrep/env";
-import { createBuiltinProviderRegistry, type ProviderRegistry } from "@leadgrep/providers";
+import {
+  createBuiltinProviderRegistry,
+  createServerProviderCredentials,
+  type ProviderRegistry,
+} from "@leadgrep/providers";
 import {
   createDiscoveryQueue,
   createQueues,
@@ -56,7 +60,8 @@ export interface StartWorkerOptions {
     | "AI_MODEL"
     | "GEMINI_API_KEY"
     | "OPENAI_API_KEY"
-  >;
+  > &
+    Partial<Pick<WorkerEnv, "TWITTER_API_PROVIDER" | "TWITTER_API_KEY">>;
   logger: Logger;
   /** Source providers. Default: the built-in registry (plus the mock when enabled). */
   providers?: ProviderRegistry;
@@ -95,7 +100,12 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
   const repositories = createRepositories(database.db);
   const providers =
     options.providers ?? createBuiltinProviderRegistry({ enableMock: env.ENABLE_MOCK_PROVIDER });
-  const credentials = createCredentialResolver({ repositories, cipher });
+  // Workspace credentials first, then keys set for the whole installation in the environment.
+  const credentials = createCredentialResolver({
+    repositories,
+    cipher,
+    fallback: createServerProviderCredentials(env),
+  });
   const aiFactory = options.aiFactory ?? createAIServiceFactory();
   const ai =
     options.ai === undefined

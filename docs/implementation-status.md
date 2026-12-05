@@ -423,10 +423,51 @@ their AI API key"). Part of spec Phase 7 (web application: settings).
   form); the success path is covered by the API integration test and the live `verify` test.
 - `createIntentScorerFromEnv` and `createReplyGeneratorFromEnv` stay exported (used by the live tests).
 
+## Spec Phase 4: X provider via twitterapi.io (done)
+
+### Completed
+
+- `@leadgrep/providers`: `createXProvider` (id `x`, availability `experimental`), built only on
+  endpoints from the official docs: `GET /twitter/tweet/advanced_search` and `GET /oapi/my/info` (key
+  check), `x-api-key` header. Keywords are combined into `OR` queries with exclusions and
+  `since_time`, split at 512 characters; query syntax is stripped from user input. Up to 5 pages per
+  query and run. Retweets skipped, `t.co` links expanded, X's date format parsed, safe `x.com` links
+  built from validated handles. 503s (frequent, not charged) and 429s (free tier: one request per 5 s)
+  are retried 4 times, 5.5 s apart; 401/403, 402 (out of credits) and 400 get clear messages.
+- `createServerProviderCredentials(env)`: `TWITTER_API_KEY` from `.env` is used by every workspace
+  without its own key (worker `fallback`). The providers API reports `serverConfigured` (never the
+  key); the Providers page shows "Server key", and the monitor form lets X be selected.
+- Web: sources are shown by display name ("X (Twitter)") instead of ids in the inbox, lead page and
+  run tables; landing page and README list X as live.
+- Build fix: `apps/web/turbo.json` makes the web build wait for its typecheck. `next build` and
+  `next typegen` both write `.next/types`, and running them in parallel (as `turbo run build
+typecheck` does, including in CI) failed at random with "Cannot find module './routes.js'".
+
+### Validation results (2026-12-06)
+
+| Check                                             | Result                                                                                                                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint (0 warnings), typecheck, build       | ✅                                                                                                                                                                                    |
+| Unit tests                                        | ✅ 228 (new: query building, normalization, paging, retries, error mapping, key check, server key, `serverConfigured`)                                                                |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ 59 (providers API lists X and reports a server key without returning it)                                                                                                           |
+| Live tests (`LEADGREP_LIVE_TESTS=1`, real key)    | ✅ key accepted, made-up key rejected, a real search returns normalized posts                                                                                                         |
+| End to end, demo account (`dev@example.com`)      | ✅ Project "LeadGrep" + monitor "X: people looking for customers" (X only, every 6 h): 18 tweets fetched, 8 filtered, 10 leads scored by Gemini (3–6); reply drafted for the top lead |
+
+### Notes
+
+- twitterapi.io's search returned 503 for roughly half of the probe requests. The first demo run
+  failed after 4 attempts; the queue's retry succeeded. If this stays common, raise the attempt count.
+- The account used has bonus credits only (never topped up), so it is on the one-request-per-5-seconds
+  tier.
+- Model output for X asked for at most 260 characters; one draft was 266 (fits X's 280 limit, where a
+  link counts as 23).
+- `TWITTER_API_PROVIDER=socialdata` is accepted by the env schema but not implemented; it disables the
+  server key rather than sending it to the wrong service.
+
 ## Next step
 
 What is left of the spec:
 
-1. Spec Phase 4: remaining providers (Reddit, X, LinkedIn via Apify, Firecrawl); needs the user's keys
+1. Spec Phase 4: remaining providers (Reddit, LinkedIn via Apify, Firecrawl); needs the user's keys
    to validate against the real APIs.
 2. Rest of spec Phase 9 (documentation review) and spec Phase 10 (final validation).

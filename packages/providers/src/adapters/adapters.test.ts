@@ -131,16 +131,16 @@ describe("mock provider", () => {
 });
 
 describe("built-in registry", () => {
-  it("registers Hacker News, and the mock only when enabled", () => {
+  it("registers Hacker News and X, and the mock only when enabled", () => {
     expect(
       createBuiltinProviderRegistry()
         .list()
         .map((p) => p.id),
-    ).toEqual(["hackernews"]);
+    ).toEqual(["hackernews", "x"]);
     expect(
       createBuiltinProviderRegistry({ enableMock: true })
         .list()
         .map((p) => p.id),
-    ).toEqual(["hackernews", "mock"]);
+    ).toEqual(["hackernews", "x", "mock"]);
   });
 });

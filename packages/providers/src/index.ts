@@ -1,6 +1,6 @@
 /**
  * @leadgrep/providers — source provider contracts, registry, errors and HTTP helpers.
- * Adapters (Hacker News, Reddit, X, LinkedIn, Firecrawl, mock) are added in Phase 4.
+ * Adapters: Hacker News, X (via twitterapi.io) and the labelled mock provider.
  */
 export type {
   LeadGrepProvider,
@@ -32,4 +32,16 @@ export {
   type HackerNewsProviderOptions,
 } from "./adapters/hackernews";
 export { createMockProvider, MOCK_LABEL } from "./adapters/mock";
+export {
+  buildXQueries,
+  createXProvider,
+  normalizeTweet,
+  parseXDate,
+  toXTerm,
+  type XProviderOptions,
+} from "./adapters/x-twitterapi";
+export {
+  createServerProviderCredentials,
+  type ProviderEnvironment,
+} from "./registry/server-credentials";
 export { createBuiltinProviderRegistry, type BuiltinProviderOptions } from "./registry/builtin";
