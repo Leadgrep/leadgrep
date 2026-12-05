@@ -89,3 +89,15 @@ describe("requireSession", () => {
     );
   });
 });
+
+describe("hasSessionCookie", () => {
+  it("detects the LeadGrep session cookie (plain and __Secure- prefixed)", async () => {
+    const { hasSessionCookie } = await import("./cookies");
+    expect(hasSessionCookie(new Headers({ cookie: "leadgrep.session_token=abc" }))).toBe(true);
+    expect(hasSessionCookie(new Headers({ cookie: "__Secure-leadgrep.session_token=abc" }))).toBe(
+      true,
+    );
+    expect(hasSessionCookie(new Headers({ cookie: "other.session_token=abc" }))).toBe(false);
+    expect(hasSessionCookie(new Headers())).toBe(false);
+  });
+});

@@ -11,7 +11,9 @@ pnpm db:migrate                       # apply pending migrations (reads DATABASE
 pnpm db:studio                        # browse data
 ```
 
-Production deployments run `node packages/database/dist/migrate-cli.js` on startup. Migrations are
+Production deployments run `node packages/database/dist/migrate-cli.js` on startup (programmatic use:
+`runMigrations` from `@leadgrep/database/migrate`, kept out of the main entry so apps that only query
+the database don't bundle migration code). Migrations are
 recorded in `drizzle.__drizzle_migrations` and applied inside a transaction, so re-running is safe.
 
 ## Tables

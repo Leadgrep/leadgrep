@@ -172,8 +172,76 @@ _Last updated: 2026-12-04_
   leads (e.g. after adding a key) is a candidate for `intent-scoring`.
 - Rejected posts are not stored; the cursor prevents re-fetching them, except within the 15-minute overlap.
 
+## Phase 4B: Web application (done)
+
+Covers spec **Phase 7** (web application), brought forward as a vertical slice after the discovery
+pipeline (spec Phases 4–6, Hacker News only). **Not included from spec Phase 7: AI reply generation.**
+Also not included: remaining providers (spec Phase 4), Docker (spec Phase 8), CI (spec Phase 9).
+
+### Completed
+
+- `@leadgrep/auth`: browser entry `@leadgrep/auth/client` (sign-up/in/out) and `@leadgrep/auth/cookies`
+  (optimistic session-cookie check for the proxy).
+- `@leadgrep/env`: `ENABLE_MOCK_PROVIDER` on the web server too (refused in production).
+- `@leadgrep/database`: migration code moved to the `@leadgrep/database/migrate` subpath, so apps that
+  only query the database don't bundle it (it made Turbopack trace the whole repository).
+- `apps/web` server: composition root (`src/server/container.ts`, `runtime.ts`), JSON logger, data access
+  for pages (`src/server/session.ts`), API helpers (`src/server/api/handler.ts`: session, workspace
+  permission, same-origin check for writes, per-user write rate limit, JSON body limit, UUID path ids;
+  `errors.ts`: one error format `{ error: { code, message, fields } }`).
+- REST API under `/api/v1` (Better Auth at `/api/auth`): me, system (AI status), workspaces, stats,
+  projects, monitors (+ pause/resume/run/runs), leads (+ status, events), providers (+ credentials, validate).
+  Listed in `apps/web/README.md`.
+- Pages: landing, sign-in/up (safe `?next=` redirects), onboarding (workspace → project → monitor),
+  workspace shell (sidebar, workspace switcher, sign-out, collapsible menu on small screens), overview
+  (getting-started checklist, stats, score distribution, pipeline, recent runs), lead inbox (filters,
+  sort, pagination), lead detail (status changes, history, plain-text content), projects
+  (list/create/edit/delete), monitors (list/create/edit/pause/resume/run now/delete, run history that
+  refreshes while a run is active), provider settings (write-only encrypted credentials, validation),
+  workspace settings (name, AI status).
+- `src/proxy.ts`: redirects visitors without a session cookie to sign-in (not an authorization check).
+- Docs: `apps/web/README.md`, `docs/security.md` (API CSRF/origin, rate limit, error handling),
+  `docs/development.md` (web app, tests).
+- Removed unused dependencies from `apps/web`: `@tanstack/react-query`, `react-hook-form`,
+  `@hookform/resolvers`.
+
+### Validation results (2026-12-05)
+
+| Check                                              | Result                                                                                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm format:check` | ✅ clean                                                                                                                                                                        |
+| `pnpm test`                                        | ✅ 188 unit tests (web 7, auth 8, others unchanged)                                                                                                                             |
+| `pnpm test:integration`                            | ✅ 51 (web API 17); live AI/provider tests skipped without `LEADGREP_LIVE_TESTS`                                                                                                |
+| `pnpm build`                                       | ✅ no warnings; 23 routes, proxy                                                                                                                                                |
+| Dev server, signed in as the seed user             | ✅ all workspace pages 200; non-member workspace 404; signed-out redirect to sign-in                                                                                            |
+| End to end through the API + worker                | ✅ new workspace → project → monitor → run now: 40 posts fetched, 4 leads scored by Gemini in 27 s; inbox, lead detail, monitor history and settings pages show the stored data |
+
+The end-to-end checks used temporary workspaces, deleted afterwards.
+
+Browser walkthrough in Chrome (2026-12-05): sign-in redirect and sign-in, workspace switcher → onboarding
+(workspace → project → monitor), server-side field error for an invalid boolean query, Run now with the
+run history refreshing itself to "Succeeded" (40 fetched, 2 leads), lead inbox, lead detail with a status
+change recorded in the history, provider and workspace settings, sign-out and the signed-out redirect,
+and the small-screen menu (in a 400 px frame). No console errors. Two bugs found and fixed:
+
+- Duplicate element ids: Next.js keeps recently visited pages mounted (hidden), so two forms with fixed
+  ids such as `name` were in the document at once and labels could point at the hidden one. Form fields
+  now get per-instance ids from `useFieldIds()` (`src/hooks/use-field-ids.ts`, built on `useId`).
+- The small-screen menu stayed open after following a link; it now closes.
+
+### Notes
+
+- Next.js 16 Cache Components: pages that read the session or database sit behind `loading.tsx` (every
+  workspace segment) or `<Suspense>`, so navigations stay instant. API handlers call `connection()` so
+  they are never prerendered at build time (the API integration tests stub it).
+- `next dev` uses port 3000; if it is taken, set `APP_URL` to the port Next picks, otherwise API writes
+  are refused as cross-origin.
+
 ## Next step
 
-1. Phase 4B: web app (auth pages, workspace context, REST API on the core services, dashboard, projects,
-   monitors, lead inbox, provider settings).
-2. Remaining providers: Reddit, X, LinkedIn (Apify), Firecrawl.
+Following the spec's numbering, what is left:
+
+1. Spec Phase 4: remaining providers (Reddit, X, LinkedIn via Apify, Firecrawl).
+2. Spec Phase 7: AI reply generation.
+3. Spec Phase 8: Dockerfiles and production compose.
+4. Spec Phases 9–10: CI, remaining docs, final validation.

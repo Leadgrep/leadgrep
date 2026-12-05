@@ -10,7 +10,6 @@ export {
   type DatabaseConnection,
   type DatabaseExecutor,
 } from "./client";
-export { MIGRATIONS_FOLDER, runMigrations } from "./migrate";
 export {
   createDiscoveryCursorRepository,
   createLeadEventRepository,

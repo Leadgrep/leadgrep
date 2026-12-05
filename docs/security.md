@@ -66,3 +66,34 @@
 
 `createMemoryRateLimiter` (single instance) and `createRedisRateLimiter` (shared across replicas,
 atomic Lua script) implement the same `RateLimiter` interface for API endpoints.
+
+The web app uses the Redis limiter for every write to `/api/v1` (POST/PUT/PATCH/DELETE): 120 per
+minute per user, answered with **429** and `retry-after`. If Redis is unreachable the limiter fails
+open (the request is served and the error is logged) rather than taking the API down.
+
+## Web app and REST API (`apps/web`)
+
+- Every `/api/v1` handler goes through `userRoute` / `workspaceRoute`
+  (`apps/web/src/server/api/handler.ts`), which requires a session (**401**) and the workspace
+  permission (**404** for non-members, **403** when the role lacks it) before any service call.
+- **CSRF:** writes must come from the app's own origin: the `Origin` header has to match `APP_URL`,
+  and requests marked `sec-fetch-site: cross-site` are refused (**403** `forbidden_origin`). Session
+  cookies are also `SameSite=Lax`. Bodies must be `application/json` (**415** otherwise) and at most
+  64 KB, so plain HTML forms from other sites cannot post to the API.
+- Path ids must be UUIDs (**404** otherwise); bodies and query strings are validated with the
+  `@leadgrep/validation` Zod schemas.
+- Errors have one shape, `{ "error": { "code", "message", "fields"? } }`. Unexpected errors are
+  logged on the server and returned as a generic **500**, so no stack traces, SQL or connection
+  strings reach the browser.
+- Provider credentials are write-only: the API accepts them (`PUT .../credentials`), encrypts them
+  and only ever returns whether a connection exists and when it was last validated.
+- Pages read data on the server through the same workspace checks (`requireWorkspace`), so the
+  browser never receives data for a workspace its user is not a member of. `src/proxy.ts` only
+  redirects visitors without a session cookie to sign-in; it is a convenience, not the
+  authorization check.
+- The `?next=` parameter on sign-in only accepts same-site paths (`safeRedirectPath`), so the sign-in
+  page cannot be used as an open redirect.
+- Lead content is rendered as plain text (never as HTML), and links to source posts use
+  `rel="noopener noreferrer nofollow"`.
+- The mock provider is refused in production by both the web app and the worker, even when
+  `ENABLE_MOCK_PROVIDER=true`.

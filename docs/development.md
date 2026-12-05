@@ -28,6 +28,19 @@ Check health with `docker compose -f docker-compose.dev.yml ps`.
 `pnpm dev` first builds every shared package (`^build`), then runs `next dev` (Turbopack)
 for `apps/web`, `tsx watch` for `apps/worker`, and `tsdown --watch` for each package.
 
+## Web app
+
+Open http://localhost:3000 (or the port `next dev` prints if 3000 is taken; then set `APP_URL` to
+match, because API writes must come from that origin). With the seed you can sign in as
+`dev@example.com` / `leadgrep-dev-password`; otherwise sign up and the onboarding flow creates a
+workspace, project and monitor.
+
+"Run now" on a monitor queues a job, so the worker must be running (`pnpm dev` starts both). Pages
+showing a queued or running run refresh themselves until it finishes.
+
+The web server reads the repository's root `.env` (merged in `apps/web/next.config.ts`); real
+environment variables win.
+
 ## Turborepo vs. Turbopack
 
 - **Turborepo** (`turbo.json`) orchestrates tasks across the monorepo: build order, caching, `dev`, `lint`, `test`.
@@ -93,6 +106,9 @@ LEADGREP_LIVE_TESTS=1 pnpm test:integration
 pnpm test               # unit tests (no services needed)
 pnpm test:integration   # needs Docker PostgreSQL + Redis and the root .env
 ```
+
+The web API integration tests (`apps/web/src/server/api/api.integration.test.ts`) call the route
+handlers directly with a real database and Better Auth sessions; the queue is a recording fake.
 
 Integration tests create a temporary database per test file (`leadgrep_test_*`, dropped afterwards) and
 use random BullMQ prefixes (`leadgrep-test-*`, obliterated afterwards), so they never touch dev data.

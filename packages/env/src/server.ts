@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   aiConfig,
+  booleanFlag,
   databaseUrl,
   encryptionKey,
   logLevel,
@@ -24,6 +25,8 @@ export const serverEnvSchema = z.object({
     z.string().min(32, "must be at least 32 characters"),
   ),
   ENCRYPTION_KEY: encryptionKey,
+  /** Lists the labelled mock provider so monitors can select it. Development only. */
+  ENABLE_MOCK_PROVIDER: booleanFlag,
   ...aiConfig,
   ...providerConfig,
 });

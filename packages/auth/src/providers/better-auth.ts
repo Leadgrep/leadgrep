@@ -1,6 +1,7 @@
 import { accounts, sessions, users, verifications, type Database } from "@leadgrep/database";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { SESSION_COOKIE_PREFIX } from "../cookies";
 
 export interface CreateAuthOptions {
   db: Database;
@@ -55,7 +56,7 @@ export function createAuth(options: CreateAuthOptions) {
       },
     },
     advanced: {
-      cookiePrefix: "leadgrep",
+      cookiePrefix: SESSION_COOKIE_PREFIX,
       useSecureCookies: secureCookies,
       database: { generateId: "uuid" },
     },

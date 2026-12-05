@@ -1,0 +1,55 @@
+import type { ProviderConnectionSummary } from "@leadgrep/types";
+import type { ProviderMetadata } from "@leadgrep/providers";
+import type { ServerContainer } from "./container";
+
+/** Browser-safe provider description: metadata plus connection state, never secrets. */
+export interface ProviderSettings {
+  id: string;
+  displayName: string;
+  requiresCredentials: boolean;
+  metadata: ProviderMetadata;
+  connection: ProviderConnectionSummary;
+}
+
+export async function listProviderSettings(
+  container: ServerContainer,
+  workspaceId: string,
+): Promise<ProviderSettings[]> {
+  const connections = new Map(
+    (await container.credentials.listConnections(workspaceId)).map((c) => [c.provider, c]),
+  );
+  return container.providers.list().map((provider) => ({
+    id: provider.id,
+    displayName: provider.displayName,
+    requiresCredentials: provider.requiresCredentials,
+    metadata: provider.metadata,
+    connection: connections.get(provider.id) ?? {
+      provider: provider.id,
+      connected: false,
+      status: null,
+      lastValidatedAt: null,
+      configuration: {},
+    },
+  }));
+}
+
+/** Projects and selectable sources for the monitor form. */
+export async function getMonitorFormOptions(container: ServerContainer, workspaceId: string) {
+  const [projects, providers] = await Promise.all([
+    container.projects.listProjects(workspaceId, { page: 1, pageSize: 100 }),
+    listProviderSettings(container, workspaceId),
+  ]);
+  return {
+    projects: projects.items.map(({ id, name, keywords }) => ({ id, name, keywords })),
+    providers: providers.map((provider) => {
+      const ready = !provider.requiresCredentials || provider.connection.connected;
+      const note =
+        provider.id === "mock"
+          ? "Development only: generates fake posts labelled [MOCK DATA]."
+          : ready
+            ? undefined
+            : "Add credentials under Providers first.";
+      return { id: provider.id, displayName: provider.displayName, ready, note };
+    }),
+  };
+}
