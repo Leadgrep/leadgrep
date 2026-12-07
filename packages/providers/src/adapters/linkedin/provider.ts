@@ -26,10 +26,13 @@ export const DEFAULT_LINKEDIN_SERVICE: LinkedInServiceId = "socialcrawl";
 
 /**
  * Pages are paid per call (SocialCrawl: 5 credits for about 10 posts), so a run reads at most
- * 5 keywords and 2 pages each: 50 credits at worst, less when `since` cuts a page short.
+ * 5 keywords and 2 pages each (50 credits), less when `since` cuts a page short. A backfill reads
+ * the most relevant posts in its window instead, up to 3 pages per keyword (75 credits). Paging
+ * also stops once a run holds `limit` posts, so no paid post is dropped.
  */
 const MAX_KEYWORDS_PER_RUN = 5;
 const MAX_PAGES_PER_KEYWORD = 2;
+const MAX_BACKFILL_PAGES_PER_KEYWORD = 3;
 const MAX_CONTENT_LENGTH = 20_000;
 
 export interface LinkedInProviderOptions {
@@ -180,7 +183,9 @@ export function createLinkedInProvider(options: LinkedInProviderOptions = {}): L
         "Paste the key and save; or set SOCIALCRAWL_API_TOKEN on the server for every workspace.",
       ],
       notes: [
-        "Searches public posts (not comments), up to 5 keywords and 2 pages each per run.",
+        "Searches public posts (not comments), up to 5 keywords and 2 pages (about 20 newest posts) each per run.",
+        "A backfill run reads the most relevant posts of its window instead: up to 3 pages per keyword.",
+        "LinkedIn matches loosely: search specific phrases and set match keywords (e.g. your category) to keep every result that mentions it.",
         "Paid per page: keep LinkedIn monitors to few keywords and a slow schedule.",
         "A third-party service, not an official LinkedIn API; it may change without notice.",
       ],
@@ -215,21 +220,30 @@ export function createLinkedInProvider(options: LinkedInProviderOptions = {}): L
       const since = request.since;
       const sinceMs = since?.getTime() ?? 0;
       const clock = now();
+      const backfill = request.mode === "backfill";
+      const order = backfill ? "relevance" : "date";
+      const maxPages = backfill ? MAX_BACKFILL_PAGES_PER_KEYWORD : MAX_PAGES_PER_KEYWORD;
 
       const posts = new Map<string, NormalizedPost>();
-      for (const query of queries) {
+      search: for (const query of queries) {
         let cursor: string | undefined;
-        for (let page = 0; page < MAX_PAGES_PER_KEYWORD; page++) {
-          const result = await service.searchPage(query, since, clock, cursor, http);
+        for (let page = 0; page < maxPages; page++) {
+          if (posts.size >= limit) break search;
+          const result = await service.searchPage(
+            { query, since, now: clock, order, cursor },
+            http,
+          );
           for (const item of result.posts) {
             // Posts without a date are kept.
             if (item.publishedAt && item.publishedAt.getTime() < sinceMs) continue;
             const post = posts.has(item.id) ? null : linkedInPostToPost(item, service.name);
             if (post) posts.set(post.externalId, post);
           }
-          // A page cut short by `since` is the last one with new posts; don't pay for another.
+          if (!result.nextCursor || result.posts.length === 0) break;
+          // Newest first: a page cut short by `since` is the last with new posts. (Relevance
+          // order is not by date, so a backfill keeps paging; pages emptied by `since` are free.)
           const cutShort = result.pageSize != null && result.posts.length < result.pageSize;
-          if (!result.nextCursor || result.posts.length === 0 || cutShort) break;
+          if (!backfill && cutShort) break;
           cursor = result.nextCursor;
         }
       }

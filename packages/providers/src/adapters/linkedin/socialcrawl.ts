@@ -87,8 +87,8 @@ export function datePostedFor(
 
 /**
  * SocialCrawl (https://www.socialcrawl.dev). Endpoints from its docs (`/llms-linkedin.txt`) and
- * OpenAPI spec (`/openapi.json`): `GET /v1/linkedin/search/posts` (`query`, `sort_by`,
- * `date_posted`, `since`, `cursor`), 5 credits per page of about 10 posts, and the free
+ * OpenAPI spec (`/openapi.json`): `GET /v1/linkedin/search/posts` (`query`, `sort_by`
+ * `date_posted` or `relevance`, `date_posted`, `since`, `cursor`), 5 credits per page of about 10 posts, and the free
  * `GET /v1/credits/balance` for the key check, with the key in `x-api-key`. Pages left empty by
  * `since` are free; failed (5xx) calls are refunded. Its optional AI labels are turned off
  * (`judgments=off`): LeadGrep scores leads itself.
@@ -122,10 +122,10 @@ export const socialCrawlService: LinkedInSearchService = {
     return undefined;
   },
 
-  async searchPage(query, since, now, cursor, http) {
+  async searchPage({ query, since, now, order, cursor }, http) {
     const url = new URL(`${API_BASE}/linkedin/search/posts`);
     url.searchParams.set("query", query);
-    url.searchParams.set("sort_by", "date_posted");
+    url.searchParams.set("sort_by", order === "relevance" ? "relevance" : "date_posted");
     const window = datePostedFor(since, now);
     if (window) url.searchParams.set("date_posted", window);
     if (since) url.searchParams.set("since", since.toISOString());

@@ -160,6 +160,7 @@ export function createSchedulingService(deps: SchedulingServiceDependencies) {
             runId: run.id,
             provider: providerId,
             trigger: job.trigger,
+            ...(job.backfillDays ? { backfillDays: job.backfillDays } : {}),
           });
           runs.push({ provider: providerId, runId: run.id, status: "queued" });
         } catch (error) {

@@ -187,9 +187,26 @@ describe("LinkedIn provider", () => {
     );
     await createLinkedInProvider({ fetch: fetchMock, sleep: noSleep, now: () => NOW }).searchPosts({
       keywords: Array.from({ length: 7 }, (_, i) => `keyword ${i}`),
+      limit: 500,
       credentials: { apiKey: KEY },
     });
     expect(fetchMock).toHaveBeenCalledTimes(10);
+
+    // Paging stops once the run holds `limit` posts, so no paid post is dropped.
+    const capped = vi.fn<typeof fetch>(async () =>
+      Response.json(page(tenItems(`${2000 + ++n}`), "more")),
+    );
+    const result = await createLinkedInProvider({
+      fetch: capped,
+      sleep: noSleep,
+      now: () => NOW,
+    }).searchPosts({
+      keywords: ["need a crm", "crm alternative"],
+      limit: 15,
+      credentials: { apiKey: KEY },
+    });
+    expect(capped).toHaveBeenCalledTimes(2);
+    expect(result.posts).toHaveLength(15);
 
     const shortPage = vi.fn<typeof fetch>(async () =>
       Response.json(page([apiItem("4000000001")], "more")),
@@ -199,6 +216,33 @@ describe("LinkedIn provider", () => {
       credentials: { apiKey: KEY },
     });
     expect(shortPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("backfills by relevance over the whole window, up to 3 pages per keyword", async () => {
+    let n = 0;
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      // A short page does not end a relevance-ordered backfill: later pages may still match.
+      Response.json(page(tenItems(`${3000 + ++n}`).slice(0, 7), "more")),
+    );
+    const since = new Date("2026-11-08T12:00:00Z");
+    const result = await createLinkedInProvider({
+      fetch: fetchMock,
+      sleep: noSleep,
+      now: () => NOW,
+    }).searchPosts({
+      keywords: ["recommend a crm", "switching crm"],
+      since,
+      mode: "backfill",
+      limit: 100,
+      credentials: { apiKey: KEY },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(result.posts).toHaveLength(42);
+    const first = new URL(String(fetchMock.mock.calls[0]![0]));
+    expect(first.searchParams.get("sort_by")).toBe("relevance");
+    expect(first.searchParams.get("date_posted")).toBe("past_month");
+    expect(first.searchParams.get("since")).toBe(since.toISOString());
+    expect(new URL(String(fetchMock.mock.calls[1]![0])).searchParams.get("cursor")).toBe("more");
   });
 
   it("retries rate limits and server errors, then explains documented errors", async () => {

@@ -30,6 +30,17 @@ export interface LinkedInPost {
   shares?: number;
 }
 
+/** What one search page asks for. */
+export interface LinkedInPageRequest {
+  query: string;
+  /** Only posts published at or after this instant. */
+  since?: Date;
+  now: Date;
+  /** `date`: newest first (incremental runs). `relevance`: best matches first (backfills). */
+  order: "date" | "relevance";
+  cursor?: string;
+}
+
 export interface LinkedInSearchPage {
   posts: LinkedInPost[];
   /** Cursor for the next page; absent when the service offers no more. */
@@ -51,14 +62,8 @@ export interface LinkedInSearchService {
   /** Wait between retries of 429/5xx answers. */
   retryDelayMs: number;
   explainStatus: ExplainStatus;
-  /** One page of posts matching `query`, newest first, published at or after `since`. */
-  searchPage(
-    query: string,
-    since: Date | undefined,
-    now: Date,
-    cursor: string | undefined,
-    http: ServiceHttp,
-  ): Promise<LinkedInSearchPage>;
+  /** One page of posts matching `query`, published at or after `since`. */
+  searchPage(request: LinkedInPageRequest, http: ServiceHttp): Promise<LinkedInSearchPage>;
   /** A free request that fails with 401 for a bad key. */
   checkKey(http: ServiceHttp): Promise<void>;
 }

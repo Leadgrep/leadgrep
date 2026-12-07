@@ -17,6 +17,8 @@ export interface PostFilterRules {
    * Providers' own search is often looser (word-level, stemming), so this keeps results precise.
    */
   keywords?: string[];
+  /** When non-empty, replaces `keywords` for matching (the monitor's match keywords). */
+  matchKeywords?: string[];
 }
 
 export interface PostFilterResult {
@@ -41,13 +43,14 @@ export function tidyPost(post: NormalizedPost): NormalizedPost {
 /**
  * Applies a monitor's rules to fetched posts: drops empty posts, duplicates within the batch,
  * posts containing excluded keywords and posts that do not match the boolean query (or, without
- * one, contain none of the keywords).
+ * one, contain none of the match keywords, else none of the keywords).
  */
 export function filterPosts(posts: NormalizedPost[], rules: PostFilterRules): PostFilterResult {
   const excluded = rules.excludedKeywords
     .map((keyword) => normalizeForMatching(keyword.trim()))
     .filter(Boolean);
-  const keywords = (rules.keywords ?? [])
+  const matchKeywords = rules.matchKeywords?.length ? rules.matchKeywords : rules.keywords;
+  const keywords = (matchKeywords ?? [])
     .map((keyword) => normalizeForMatching(keyword.trim()))
     .filter(Boolean);
   const seen = new Set<string>();

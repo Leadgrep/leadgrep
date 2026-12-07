@@ -119,6 +119,8 @@ export interface MonitorRunJob {
   workspaceId: Id;
   monitorId: Id;
   trigger: MonitorRunTrigger;
+  /** Manual backfill: look back this many days instead of from the last run. */
+  backfillDays?: number;
 }
 
 export interface ProviderSearchJob {
@@ -127,6 +129,7 @@ export interface ProviderSearchJob {
   runId: Id;
   provider: ProviderId;
   trigger: MonitorRunTrigger;
+  backfillDays?: number;
 }
 
 /** Enqueues discovery work (implemented by @leadgrep/queue). */

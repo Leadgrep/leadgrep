@@ -11,12 +11,21 @@ const providerId = z
 
 export const scheduleDueMonitorsPayloadSchema = z.object({}).strict();
 
+const backfillDays = z.number().int().min(1).max(30).optional();
+
 export const monitorRunPayloadSchema = z
-  .object({ workspaceId: id, monitorId: id, trigger })
+  .object({ workspaceId: id, monitorId: id, trigger, backfillDays })
   .strict();
 
 export const providerSearchPayloadSchema = z
-  .object({ workspaceId: id, monitorId: id, runId: id, provider: providerId, trigger })
+  .object({
+    workspaceId: id,
+    monitorId: id,
+    runId: id,
+    provider: providerId,
+    trigger,
+    backfillDays,
+  })
   .strict();
 
 export const failStaleRunsPayloadSchema = z.object({}).strict();

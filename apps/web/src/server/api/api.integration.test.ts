@@ -315,11 +315,13 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           projectId,
           name: "CRM",
           keywords: ["crm alternative"],
+          matchKeywords: ["crm"],
           platforms: ["hackernews"],
           isActive: false,
         },
       });
       expect(created.status).toBe(201);
+      expect(created.json.data.matchKeywords).toEqual(["crm"]);
       monitorId = created.json.data.id;
       const params = { workspaceId: workspaceA, monitorId };
 
@@ -340,6 +342,28 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         monitorId,
         trigger: "manual",
       });
+
+      const backfill = await call(runRoute.POST, {
+        cookie: ada,
+        method: "POST",
+        params,
+        body: { backfillDays: 30 },
+      });
+      expect(backfill.status).toBe(202);
+      expect(enqueueMonitorRun).toHaveBeenLastCalledWith({
+        workspaceId: workspaceA,
+        monitorId,
+        trigger: "manual",
+        backfillDays: 30,
+      });
+      const tooLong = await call(runRoute.POST, {
+        cookie: ada,
+        method: "POST",
+        params,
+        body: { backfillDays: 90 },
+      });
+      expect(tooLong.status).toBe(400);
+      expect(tooLong.json.error.fields.backfillDays).toEqual(["Backfill at most 30 days"]);
 
       const runs = await call(runsRoute.GET, { cookie: ada, params });
       expect(runs.json).toEqual({

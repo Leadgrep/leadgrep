@@ -60,6 +60,7 @@ export {
   isLinkedInServiceId,
   LINKEDIN_SERVICE_IDS,
   type LinkedInPost,
+  type LinkedInPageRequest,
   type LinkedInSearchPage,
   type LinkedInSearchService,
   type LinkedInServiceId,

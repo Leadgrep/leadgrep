@@ -13,6 +13,12 @@ export interface Monitor {
   description: string | null;
   keywords: string[];
   excludedKeywords: string[];
+  /**
+   * When set (and there is no boolean query), a post is kept if it mentions any of these instead
+   * of one of `keywords`. For providers whose search matches loosely (LinkedIn): search for
+   * specific phrases, keep every result that mentions the category.
+   */
+  matchKeywords: string[];
   booleanQuery: string | null;
   /** Provider ids this monitor searches. */
   platforms: ProviderId[];

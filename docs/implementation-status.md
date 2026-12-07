@@ -591,6 +591,43 @@ redirect links (`/goto?url=…`) instead of post URLs. No Bright Data code was w
 - A CRM-shopper monitor in the LeadGrep project produced no leads: Gemini rightly scored CRM posts
   as low intent for a lead-discovery product. It is left paused in the demo workspace.
 
+## Backfill runs and match keywords (done)
+
+Not in the spec: added after the LinkedIn work, at the user's request, to search a month of LinkedIn
+for buyers of a product within a small credit budget.
+
+### Completed
+
+- **Backfill runs**: `POST /monitors/{id}/run` takes an optional `{"backfillDays": 1-30}`
+  (`runMonitorSchema`). It travels through the queue payloads (`dispatch-monitor-run`,
+  `search-provider`) to discovery, which searches from `now - days` with `mode: "backfill"` and
+  records `backfillDays` on the run. The incremental cursor keeps its newest-seen time and is
+  never replaced by a backfill's paging cursor. The monitor page has a "Since last run / Backfill
+  7, 14, 30 days" choice next to "Run now".
+- `ProviderSearchRequest.mode` (`incremental` | `backfill`). LinkedIn (SocialCrawl) backfills by
+  relevance (`sort_by=relevance`) within the window, up to 3 pages per keyword; other providers
+  keep searching newest first from `since`.
+- **Match keywords**: new monitor field `matchKeywords` (column `match_keywords`, migration
+  `0002_monitor_match_keywords`). When set (and there is no boolean query), posts are kept if they
+  mention any of them instead of one of the searched keywords; they are not sent to providers.
+  Shown as "Match keywords (optional)" in the monitor form.
+- LinkedIn paging also stops once a run holds `limit` posts, so no paid post is discarded.
+
+### Validation results (2026-12-08)
+
+| Check                                             | Result                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| format, lint, typecheck, build                    | ✅                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Unit tests                                        | ✅ (new: backfill validation and queueing, dispatch forwarding, discovery backfill window/mode/cursor, match keywords filtering and storage, payload limits, LinkedIn relevance paging and `limit` stop)                                                                                                                                                                                                           |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ web API: match keywords stored, backfill run queued with `backfillDays`, 90 days rejected with a field error; database and worker suites pass with the new column                                                                                                                                                                                                                                               |
+| End to end, demo account                          | ✅ Project "AI CRM (demo)", monitor "LinkedIn: CRM buyers (30-day backfill test)" (search `crm recommendations`, `which crm should`, `switching crm`; match `crm`, `hubspot`, `salesforce`, `pipedrive`), one 30-day backfill: 37 posts from Nov 10 to Dec 7, none dropped for wording, 18 low intent, 19 leads, 3 scored 7-8 (people asking for CRM recommendations); reply drafted for the top lead. 40 credits. |
+
+### Notes
+
+- Relevance search returned fewer posts than the 3-page cap allowed (37 of up to 90): SocialCrawl
+  ends some relevance walks early. Most posts were vendors and consultants, as expected on
+  LinkedIn; Gemini's scoring separated the few real buyers.
+
 ## Next step
 
 What is left of the spec:

@@ -15,6 +15,13 @@
       "when": 1796501054251,
       "tag": "0001_workspace_ai_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796682811040,
+      "tag": "0002_monitor_match_keywords",
+      "breakpoints": true
     }
   ]
 }

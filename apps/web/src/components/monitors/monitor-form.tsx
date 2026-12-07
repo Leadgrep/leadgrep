@@ -44,6 +44,7 @@ export function MonitorForm({
     const body = {
       name: String(form.get("name") ?? ""),
       keywords: toList(form.get("keywords")),
+      matchKeywords: toList(form.get("matchKeywords")),
       excludedKeywords: toList(form.get("excludedKeywords")),
       booleanQuery: textOrNull(form.get("booleanQuery")),
       platforms: form.getAll("platforms").map(String),
@@ -109,6 +110,19 @@ export function MonitorForm({
           name="keywords"
           rows={4}
           defaultValue={(monitor?.keywords ?? defaultProject?.keywords ?? []).join("\n")}
+        />
+      </Field>
+      <Field
+        label="Match keywords (optional)"
+        htmlFor={fieldId("matchKeywords")}
+        errors={fields.matchKeywords}
+        hint="When set, keep posts that mention any of these instead of an exact keyword above. Not searched. For sources that match loosely, like LinkedIn: search “recommend a crm”, match “crm”. One per line."
+      >
+        <Textarea
+          id={fieldId("matchKeywords")}
+          name="matchKeywords"
+          rows={2}
+          defaultValue={monitor?.matchKeywords.join("\n")}
         />
       </Field>
       <Field

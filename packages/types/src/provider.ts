@@ -57,6 +57,12 @@ export interface ProviderSearchRequest {
   excludedKeywords?: string[];
   /** Only return items published after this instant (incremental sync). */
   since?: Date;
+  /**
+   * `backfill`: a one-off look back over a long window (from `since`). Providers whose search can
+   * rank by relevance may return the best matches in the window instead of only the newest.
+   * Default `incremental`: the newest posts since `since`.
+   */
+  mode?: "incremental" | "backfill";
   /** Opaque provider cursor from a previous page/run. */
   cursor?: string;
   limit?: number;

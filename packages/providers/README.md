@@ -20,15 +20,20 @@ date filter, post → lead) and one file per service implementing `LinkedInSearc
 
 - **SocialCrawl** (`socialcrawl`), endpoints from its docs (https://www.socialcrawl.dev/llms-linkedin.txt)
   and OpenAPI spec: `GET /v1/linkedin/search/posts` (`query`, `sort_by=date_posted`, `date_posted`,
-  `since`, `cursor`, `judgments=off`) and the free `GET /v1/credits/balance` for the key check. The
+  `since`, `cursor`, `judgments=off`; `sort_by=relevance` for backfills) and the free `GET /v1/credits/balance` for the key check. The
   key travels in `x-api-key`. A page of about 10 posts costs 5 credits; a page emptied by `since` is
   free and 5xx answers are refunded. New accounts get 100 free credits.
 - One date-sorted search per keyword (lower-cased and quoted so it cannot form LinkedIn's `AND`/`OR`/
   `NOT` operators), limited by LinkedIn's narrowest date filter and `since`. LinkedIn matches loosely
   (quotes do not force an exact phrase); LeadGrep's own keyword filter decides what becomes a lead,
-  so exact multi-word phrases match few LinkedIn posts. Prefer short keywords.
-- Cost cap: 5 keywords and 2 pages per run (50 credits at most); paging stops at a page `since` cut
-  short. Keep LinkedIn monitors few and slow.
+  so exact multi-word phrases match few LinkedIn posts. Search specific phrases and set the
+  monitor's **match keywords** to the category (e.g. `crm`, `hubspot`) to keep every result that
+  mentions it.
+- Backfill runs (`mode: "backfill"`, from "Backfill N days") read the most relevant posts of the
+  window instead of the newest: `sort_by=relevance` with `since`, up to 3 pages per keyword.
+- Cost cap: 5 keywords and 2 pages per run (50 credits at most; backfill: 3 pages, 75 credits);
+  paging stops at a page `since` cut short (date order only) and once the run holds `limit` posts,
+  so no paid post is dropped. Keep LinkedIn monitors few and slow.
 - Links are the post's `linkedin.com/feed/update/urn:li:activity:<id>` URL (validated, else rebuilt
   from the id); author profile links are kept only when they are `linkedin.com/in|company/…`.
   Metadata: `authorHeadline`, `authorType`, `likes`, `numComments`, `shares`, `via`.

@@ -19,6 +19,7 @@ const monitorFields = {
   description: nullableText(2000),
   keywords: keywordList,
   excludedKeywords: keywordList,
+  matchKeywords: keywordList,
   booleanQuery: nullableText(500),
   platforms: platformsSchema,
   pollingIntervalMinutes: pollingIntervalSchema,
@@ -35,6 +36,7 @@ export const createMonitorSchema = z
     description: monitorFields.description.default(null),
     keywords: monitorFields.keywords.default([]),
     excludedKeywords: monitorFields.excludedKeywords.default([]),
+    matchKeywords: monitorFields.matchKeywords.default([]),
     booleanQuery: monitorFields.booleanQuery.default(null),
     pollingIntervalMinutes: monitorFields.pollingIntervalMinutes.default(60),
     isActive: monitorFields.isActive.default(true),
@@ -52,6 +54,22 @@ export const updateMonitorSchema = z
   .object(monitorFields)
   .partial()
   .refine((value) => Object.keys(value).length > 0, "No fields to update");
+
+/** The longest backfill a manual run may request. */
+export const MAX_BACKFILL_DAYS = 30;
+
+/** Options of a manual run. `backfillDays` looks back that many days instead of from the last run. */
+export const runMonitorSchema = z
+  .object({
+    backfillDays: z
+      .number()
+      .int()
+      .min(1, "Backfill at least 1 day")
+      .max(MAX_BACKFILL_DAYS, `Backfill at most ${MAX_BACKFILL_DAYS} days`)
+      .optional(),
+  })
+  .strict();
+export type RunMonitorInput = z.input<typeof runMonitorSchema>;
 
 /** What callers send (fields with defaults are optional). */
 export type CreateMonitorInput = z.input<typeof createMonitorSchema>;

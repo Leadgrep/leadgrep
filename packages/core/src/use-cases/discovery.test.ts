@@ -77,7 +77,12 @@ beforeEach(async () => {
 });
 
 async function setup(
-  monitorInput: { keywords?: string[]; booleanQuery?: string; excludedKeywords?: string[] } = {},
+  monitorInput: {
+    keywords?: string[];
+    matchKeywords?: string[];
+    booleanQuery?: string;
+    excludedKeywords?: string[];
+  } = {},
   overrides: Partial<DiscoveryServiceDependencies> = {},
 ) {
   const project = await createProjectService({ repositories }).createProject(workspaceId, {
@@ -89,6 +94,7 @@ async function setup(
     projectId: project.id,
     name: "CRM",
     keywords: monitorInput.keywords ?? ["crm alternative"],
+    matchKeywords: monitorInput.matchKeywords,
     booleanQuery: monitorInput.booleanQuery,
     excludedKeywords: monitorInput.excludedKeywords ?? ["hiring"],
     platforms: ["hackernews"],
@@ -265,6 +271,56 @@ describe("discovery pipeline", () => {
     expect(searchPosts.mock.calls[1]?.[0].since).toEqual(
       new Date(NOW.getTime() - 3_600_000 - 15 * 60_000),
     );
+  });
+
+  it("searches the keywords but keeps posts mentioning a match keyword", async () => {
+    searchPosts.mockResolvedValueOnce({
+      posts: [
+        post("1", "Which CRM do you use for a 5-person team?"),
+        post("2", "Can anyone recommend a crm"),
+        post("3", "Looking for a project management tool"),
+      ],
+    });
+    const { service, job } = await setup({
+      keywords: ["recommend a crm"],
+      matchKeywords: ["crm"],
+    });
+    await service.runProviderSearch(job);
+    expect(searchPosts.mock.calls[0]?.[0].keywords).toEqual(["recommend a crm"]);
+    expect([...store.leads.values()].map((l) => l.externalId).sort()).toEqual(["1", "2"]);
+  });
+
+  it("backfills a window once without moving the incremental cursor back", async () => {
+    searchPosts.mockResolvedValueOnce({ posts: [post("1", "crm alternative?", 1)] });
+    const first = await setup();
+    await first.service.runProviderSearch(first.job);
+    const cursorAfterFirstRun = store.cursors.get(`${first.monitor.id}:hackernews`);
+
+    searchPosts.mockResolvedValueOnce({
+      posts: [post("2", "any crm alternative", 24 * 20)],
+      nextCursor: "provider-cursor",
+    });
+    const backfillRun = await repositories.monitorRuns.create({
+      monitorId: first.monitor.id,
+      workspaceId,
+      provider: "hackernews",
+    });
+    const outcome = await first.service.runProviderSearch({
+      ...first.job,
+      runId: backfillRun.id,
+      backfillDays: 30,
+    });
+    expect(outcome).toMatchObject({ status: "succeeded", leadsCreated: 1 });
+    const request = searchPosts.mock.calls[1]![0];
+    expect(request.since).toEqual(new Date(NOW.getTime() - 30 * 24 * 3_600_000));
+    expect(request.mode).toBe("backfill");
+    expect(request.cursor).toBeUndefined();
+    expect(store.monitorRuns.get(backfillRun.id)?.metadata).toMatchObject({ backfillDays: 30 });
+    // The watermark stays at the newest post seen; a backfill never stores its paging cursor.
+    expect(store.cursors.get(`${first.monitor.id}:hackernews`)).toMatchObject({
+      lastSeenAt: cursorAfterFirstRun?.lastSeenAt,
+      cursor: null,
+    });
   });
 
   it("re-throws transient errors before the final attempt without storing anything", async () => {

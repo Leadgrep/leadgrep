@@ -225,6 +225,29 @@ describe("monitors", () => {
     expect(second).toEqual({ jobId: first.jobId, deduplicated: true });
     expect(queue.monitorRuns).toEqual([{ workspaceId, monitorId: monitor.id, trigger: "manual" }]);
   });
+
+  it("queues a backfill run of 1 to 30 days", async () => {
+    const { service, monitor, queue } = await setup();
+    await expect(
+      service.runMonitorNow(workspaceId, monitor.id, { backfillDays: 31 }),
+    ).rejects.toThrow(/at most 30 days/);
+    await expect(
+      service.runMonitorNow(workspaceId, monitor.id, { backfillDays: 0 }),
+    ).rejects.toThrow(/at least 1 day/);
+    await service.runMonitorNow(workspaceId, monitor.id, { backfillDays: 30 });
+    expect(queue.monitorRuns).toEqual([
+      { workspaceId, monitorId: monitor.id, trigger: "manual", backfillDays: 30 },
+    ]);
+  });
+
+  it("stores match keywords", async () => {
+    const { service, monitor } = await setup();
+    expect(monitor.matchKeywords).toEqual([]);
+    const updated = await service.updateMonitor(workspaceId, monitor.id, {
+      matchKeywords: [" CRM ", "crm"],
+    });
+    expect(updated.matchKeywords).toEqual(["CRM"]);
+  });
 });
 
 describe("scheduling and dispatch", () => {
@@ -308,6 +331,17 @@ describe("scheduling and dispatch", () => {
     await scheduling.dispatchMonitorRun({ workspaceId, monitorId: monitor.id, trigger: "manual" });
     expect(queue.providerSearches).toHaveLength(1);
     expect(store.monitors.get(monitor.id)?.lastRunAt).toEqual(NOW);
+  });
+
+  it("passes a backfill on to every provider search", async () => {
+    const { monitor, queue, scheduling } = await setup(["hackernews"]);
+    await scheduling.dispatchMonitorRun({
+      workspaceId,
+      monitorId: monitor.id,
+      trigger: "manual",
+      backfillDays: 14,
+    });
+    expect(queue.providerSearches[0]).toMatchObject({ provider: "hackernews", backfillDays: 14 });
   });
 
   it("fails runs that never finished", async () => {

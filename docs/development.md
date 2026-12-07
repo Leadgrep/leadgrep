@@ -36,7 +36,14 @@ match, because API writes must come from that origin). With the seed you can sig
 workspace, project and monitor.
 
 "Run now" on a monitor queues a job, so the worker must be running (`pnpm dev` starts both). Pages
-showing a queued or running run refresh themselves until it finishes.
+showing a queued or running run refresh themselves until it finishes. Next to it, "Backfill 7/14/30
+days" runs once over that window instead of from the last run (API: `POST …/monitors/{id}/run` with
+`{"backfillDays": 30}`); the incremental cursor keeps moving forward. Paid sources charge for the
+extra pages.
+
+A monitor's **keywords** are searched on each source, and a post must contain one of them exactly.
+Optional **match keywords** replace that second rule: posts are kept if they mention any of them.
+Use them for sources that match loosely (LinkedIn): search "crm recommendations", match "crm".
 
 The web server reads the repository's root `.env` (merged in `apps/web/next.config.ts`); real
 environment variables win.

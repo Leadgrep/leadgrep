@@ -18,6 +18,19 @@ describe("job payloads", () => {
     expect(parseJobPayload(JOB_NAMES.scheduleDueMonitors, {})).toEqual({});
   });
 
+  it("carries an optional backfill of 1 to 30 days", () => {
+    const job = { workspaceId: WS, monitorId: MON, trigger: "manual", backfillDays: 30 } as const;
+    expect(parseJobPayload(JOB_NAMES.dispatchMonitorRun, job)).toEqual(job);
+    expect(
+      parseJobPayload(JOB_NAMES.searchProvider, { ...job, runId: MON, provider: "linkedin" }),
+    ).toMatchObject({ backfillDays: 30 });
+    for (const backfillDays of [0, 31, 1.5]) {
+      expect(() => parseJobPayload(JOB_NAMES.dispatchMonitorRun, { ...job, backfillDays })).toThrow(
+        InvalidJobPayloadError,
+      );
+    }
+  });
+
   it("rejects invalid ids, unknown fields and bad provider ids", () => {
     expect(() =>
       parseJobPayload(JOB_NAMES.dispatchMonitorRun, {

@@ -1,8 +1,10 @@
 import type { Id, Monitor, MonitorRun, Page, PageRequest } from "@leadgrep/types";
 import {
   createMonitorSchema,
+  runMonitorSchema,
   updateMonitorSchema,
   type CreateMonitorInput,
+  type RunMonitorInput,
   type UpdateMonitorInput,
 } from "@leadgrep/validation";
 import {
@@ -147,17 +149,24 @@ export function createMonitorService(deps: MonitorServiceDependencies) {
       return applyChanges(workspaceId, monitorId, { isActive: true, nextRunAt: clock.now() });
     },
 
-    /** Queues an immediate run. Allowed for paused monitors (an explicit user action). */
+    /**
+     * Queues an immediate run. Allowed for paused monitors (an explicit user action).
+     * `backfillDays` looks back that many days instead of from the last run (a one-off backfill;
+     * the incremental cursor keeps moving forward).
+     */
     async runMonitorNow(
       workspaceId: Id,
       monitorId: Id,
+      input: RunMonitorInput = {},
     ): Promise<{ jobId: string; deduplicated: boolean }> {
       if (!deps.queue) throw new Error("runMonitorNow requires a DiscoveryQueue");
+      const { backfillDays } = runMonitorSchema.parse(input);
       const monitor = await requireMonitor(workspaceId, monitorId);
       return deps.queue.enqueueMonitorRun({
         workspaceId,
         monitorId: monitor.id,
         trigger: "manual",
+        ...(backfillDays ? { backfillDays } : {}),
       });
     },
 

@@ -245,16 +245,21 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
 
         const now = clock.now();
         const cursor = await discoveryCursors.get(monitor.id, provider.id);
-        const since = cursor?.lastSeenAt
-          ? addMinutes(cursor.lastSeenAt, -options.overlapMinutes)
-          : addMinutes(now, -options.initialLookbackHours * 60);
+        const backfillDays = job.backfillDays;
+        const since = backfillDays
+          ? addMinutes(now, -backfillDays * 24 * 60)
+          : cursor?.lastSeenAt
+            ? addMinutes(cursor.lastSeenAt, -options.overlapMinutes)
+            : addMinutes(now, -options.initialLookbackHours * 60);
 
         const result = await provider.searchPosts({
           keywords,
           booleanQuery: monitor.booleanQuery ?? undefined,
           excludedKeywords,
           since,
-          cursor: cursor?.cursor ?? undefined,
+          ...(backfillDays
+            ? { mode: "backfill" as const }
+            : { cursor: cursor?.cursor ?? undefined }),
           limit: options.maxPostsPerRun,
           credentials,
         });
@@ -263,6 +268,7 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
           excludedKeywords,
           booleanQuery: query,
           keywords: monitor.keywords,
+          matchKeywords: monitor.matchKeywords,
         });
         const known = await leads.findExistingExternalIds(
           project.id,
@@ -311,6 +317,7 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
         const postsFiltered = filtered.rejected.length + lowIntent;
         const metadata: JsonObject = {
           since: since.toISOString(),
+          ...(backfillDays ? { backfillDays } : {}),
           alreadyKnown: known.size,
           rejected: {
             excludedKeyword: filtered.rejected.filter((r) => r.reason === "excluded_keyword")
@@ -329,7 +336,8 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
         const inserted = await deps.unitOfWork.transaction(async (repos) => {
           const created = await repos.leads.insertMany(newLeads);
           await repos.discoveryCursors.upsert(monitor.id, provider.id, {
-            cursor: result.nextCursor ?? null,
+            // A backfill does not replace the incremental run's provider cursor.
+            cursor: backfillDays ? (cursor?.cursor ?? null) : (result.nextCursor ?? null),
             lastSeenAt: latestPublished(result, cursor?.lastSeenAt ?? since),
           });
           await repos.monitorRuns.update(job.workspaceId, run.id, {
