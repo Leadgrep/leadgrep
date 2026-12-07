@@ -2,13 +2,41 @@
 
 Source provider contracts, registry, errors, HTTP helper and adapters.
 
-| Provider     | Status       | Notes                                                                                             |
-| ------------ | ------------ | ------------------------------------------------------------------------------------------------- |
-| `hackernews` | stable       | Public Algolia HN Search API, no key. Phrase search per keyword, no typo tolerance, URLs ignored. |
-| `x`          | experimental | X (Twitter) through a search service the user picks: twitterapi.io, SocialData or TwexAPI (paid). |
-| `mock`       | dev          | Fake posts labelled `[MOCK DATA]`, example.com links. Only with `ENABLE_MOCK_PROVIDER=true`.      |
+| Provider     | Status       | Notes                                                                                                                  |
+| ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `hackernews` | stable       | Public Algolia HN Search API, no key. Phrase search per keyword, no typo tolerance, URLs ignored.                      |
+| `reddit`     | experimental | Reddit posts through a third-party API: [redditapis.com](https://docs.redditapis.com) (paid, $0.0015 per search call). |
+| `x`          | experimental | X (Twitter) through a search service the user picks: twitterapi.io, SocialData or TwexAPI (paid).                      |
+| `mock`       | dev          | Fake posts labelled `[MOCK DATA]`, example.com links. Only with `ENABLE_MOCK_PROVIDER=true`.                           |
 
-Reddit, LinkedIn (Apify) and Firecrawl adapters come in a later phase.
+LinkedIn (Apify) and Firecrawl adapters come in a later phase.
+
+### Reddit through a third-party API
+
+Reddit's official API is closed to most new applications, so the `reddit` provider goes through a
+third-party service, built the same way as X's: `adapters/reddit/provider.ts` (service choice, paging,
+date filter, post → lead) and one file per service implementing `RedditSearchService`. One service
+so far:
+
+- **redditapis.com** (`redditapis`), endpoints from its OpenAPI spec
+  (https://docs.redditapis.com/openapi.json): `GET /api/reddit/search` (`q`, `sort=new`, `t`,
+  `limit=100`, `after`, `include_bodies=true`) and the free `GET /account/me` as the key check;
+  `Authorization: Bearer <key>`. $0.0015 per search call (or one read of a plan); 429, 402 and 5xx
+  answers are not billed.
+- Each keyword is one exact-phrase search (`"crm alternative"`; quotes, parentheses, colons and
+  leading `-` are stripped from user input). Reddit ignored `"a" OR "b"` in testing, so keywords are
+  not combined. Up to 10 keywords and 2 pages of 100 per run.
+- The service serves `sort=new` as best matches inside the time window, so the provider uses the
+  narrowest window covering `since` (`hour` … `year`, `all`) and drops older posts itself.
+- Posts only (not comments). Title and body (markdown, entities decoded) become the lead; removed
+  bodies fall back to the title. Links are `https://www.reddit.com/r/<sub>/comments/<id>/…` built from
+  a validated permalink. Metadata: `subreddit`, `score`, `numComments`, `upvoteRatio`, `flair`,
+  `linkedUrl` (link posts), `via`.
+- 429 and 5xx are retried up to 4 times, 2 s apart or after `Retry-After`; 401/403 (bad key), 402
+  (no credits) and 400 fail at once with a message.
+- Server key: `REDDIT_API_KEY`, offered to every workspace without its own key.
+- Shared with X: `createServiceHttp` (`http/service-http.ts`) sends a service's auth headers, retries
+  429/5xx and turns its documented statuses into clear errors.
 
 ### X (Twitter): one provider, several search services
 

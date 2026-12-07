@@ -81,9 +81,8 @@ export const aiConfig = {
 
 /** Source provider credentials. All optional: users enable only what they configure. */
 export const providerConfig = {
-  REDDIT_CLIENT_ID: optionalString,
-  REDDIT_CLIENT_SECRET: optionalString,
-  REDDIT_USER_AGENT: optionalString,
+  /** redditapis.com key (Reddit search through a third-party API). */
+  REDDIT_API_KEY: optionalString,
   /** Which X search service the server's key is for; unset: the first one with a key. */
   TWITTER_API_PROVIDER: z.preprocess(
     blankToUndefined,

@@ -1,6 +1,7 @@
 /**
  * @leadgrep/providers — source provider contracts, registry, errors and HTTP helpers.
- * Adapters: Hacker News, X (via twitterapi.io, SocialData or TwexAPI) and the labelled mock provider.
+ * Adapters: Hacker News, Reddit (via redditapis.com), X (via twitterapi.io, SocialData or TwexAPI) and
+ * the labelled mock provider.
  */
 export type {
   LeadGrepProvider,
@@ -47,6 +48,30 @@ export {
   type XServiceId,
 } from "./adapters/x/service";
 export { buildXQueries, parseXDate, toXTerm, tweetToPost, type XTweet } from "./adapters/x/shared";
+export {
+  createRedditProvider,
+  DEFAULT_REDDIT_SERVICE,
+  REDDIT_SEARCH_SERVICES,
+  redditPostToPost,
+  timeWindowFor,
+  toRedditQuery,
+  type RedditProviderOptions,
+} from "./adapters/reddit/provider";
+export {
+  isRedditServiceId,
+  REDDIT_SERVICE_IDS,
+  type RedditPost,
+  type RedditSearchPage,
+  type RedditSearchService,
+  type RedditServiceId,
+  type RedditTimeWindow,
+} from "./adapters/reddit/service";
+export {
+  createServiceHttp,
+  type ExplainStatus,
+  type ServiceHttp,
+  type ServiceHttpOptions,
+} from "./http/service-http";
 export {
   createServerProviderCredentials,
   serverXService,

@@ -9,6 +9,8 @@ export interface ProviderEnvironment {
   TWITTER_API_KEY?: string;
   SOCIALDATA_API_KEY?: string;
   TWEX_API_KEY?: string;
+  /** redditapis.com key. */
+  REDDIT_API_KEY?: string;
 }
 
 /** The X search service and key the server's environment selects, if any. */
@@ -33,6 +35,10 @@ export function createServerProviderCredentials(
   env: ProviderEnvironment,
 ): (providerId: ProviderId) => ProviderCredentials | undefined {
   const x = serverXService(env);
-  const xCredentials = x ? { apiKey: x.apiKey, configuration: { service: x.service } } : undefined;
-  return (providerId) => (providerId === "x" ? xCredentials : undefined);
+  const redditKey = env.REDDIT_API_KEY?.trim();
+  const credentials: Partial<Record<ProviderId, ProviderCredentials>> = {
+    x: x ? { apiKey: x.apiKey, configuration: { service: x.service } } : undefined,
+    reddit: redditKey ? { apiKey: redditKey, configuration: { service: "redditapis" } } : undefined,
+  };
+  return (providerId) => credentials[providerId];
 }

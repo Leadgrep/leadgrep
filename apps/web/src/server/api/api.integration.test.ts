@@ -733,6 +733,11 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           connection: expect.objectContaining({ connected: false }),
         }),
         expect.objectContaining({
+          id: "reddit",
+          requiresCredentials: true,
+          connection: expect.objectContaining({ connected: false, serverConfigured: false }),
+        }),
+        expect.objectContaining({
           id: "x",
           requiresCredentials: true,
           connection: expect.objectContaining({ connected: false, serverConfigured: false }),
@@ -741,19 +746,34 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
 
       // A key in the server's environment is reported, never returned.
       const serverKey = "twitterapi-server-SECRET-key";
+      const redditServerKey = "redditapis-server-SECRET-key";
       setContainerForTesting(
-        createServerContainer({ ...containerOptions, providerEnv: { TWITTER_API_KEY: serverKey } }),
+        createServerContainer({
+          ...containerOptions,
+          providerEnv: { TWITTER_API_KEY: serverKey, REDDIT_API_KEY: redditServerKey },
+        }),
       );
       try {
         const withServerKey = await call(providersRoute.GET, {
           cookie: ada,
           params: { workspaceId: workspaceA },
         });
-        expect(withServerKey.json.data[1].connection).toMatchObject({
+        const connection = (id: string) =>
+          (withServerKey.json.data as { id: string; connection: unknown }[]).find(
+            (provider) => provider.id === id,
+          )?.connection;
+        expect(connection("x")).toMatchObject({
           connected: false,
           serverConfigured: true,
+          serverConfiguration: { service: "twitterapi" },
+        });
+        expect(connection("reddit")).toMatchObject({
+          connected: false,
+          serverConfigured: true,
+          serverConfiguration: { service: "redditapis" },
         });
         expect(JSON.stringify(withServerKey.json)).not.toContain(serverKey);
+        expect(JSON.stringify(withServerKey.json)).not.toContain(redditServerKey);
       } finally {
         setContainerForTesting(container);
       }

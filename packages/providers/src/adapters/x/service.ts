@@ -1,4 +1,5 @@
 import type { ProviderErrorKind } from "../../errors/provider-errors";
+import type { ServiceHttp } from "../../http/service-http";
 import type { XTweet } from "./shared";
 
 /** The third-party services LeadGrep can search X through. */
@@ -9,11 +10,8 @@ export function isXServiceId(value: unknown): value is XServiceId {
   return typeof value === "string" && (X_SERVICE_IDS as readonly string[]).includes(value);
 }
 
-/** Makes one HTTP request for a service: JSON in and out, retries and error mapping included. */
-export type XHttp = (
-  url: URL,
-  init?: { method?: "GET" | "POST"; body?: unknown },
-) => Promise<unknown>;
+/** HTTP bound to one service and key: JSON in and out, retries and error mapping included. */
+export type XHttp = ServiceHttp;
 
 export interface XSearchPage {
   tweets: XTweet[];

@@ -3,8 +3,8 @@ import type {
   NormalizedPost,
   ProviderCredentials,
 } from "../../contracts/provider";
-import { isProviderError, providerErrors, ProviderError } from "../../errors/provider-errors";
-import { fetchJson } from "../../http/fetch-json";
+import { isProviderError, providerErrors } from "../../errors/provider-errors";
+import { createServiceHttp, defaultSleep } from "../../http/service-http";
 import { isXServiceId, type XHttp, type XSearchService, type XServiceId } from "./service";
 import { buildXQueries, tweetToPost, X_PROVIDER_ID } from "./shared";
 import { socialDataService } from "./socialdata";
@@ -36,21 +36,6 @@ export interface XProviderOptions {
   services?: Partial<Record<XServiceId, XSearchService>>;
 }
 
-function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      },
-      { once: true },
-    );
-  });
-}
-
 /**
  * X (Twitter) through a third-party search service the user chooses: twitterapi.io, SocialData or
  * TwexAPI (`configuration.service`, next to the key). Keywords become `OR` queries with exclusions
@@ -78,40 +63,17 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
 
   /** HTTP for one service and key: auth header, retries spaced for its rate limits, clear errors. */
   function httpFor(service: XSearchService, apiKey: string, signal?: AbortSignal): XHttp {
-    return async (url, init = {}) => {
-      for (let attempt = 1; ; attempt++) {
-        try {
-          return await fetchJson(url, {
-            providerId: X_PROVIDER_ID,
-            method: init.method,
-            body: init.body,
-            headers: service.authHeaders(apiKey),
-            fetch: options.fetch,
-            timeoutMs: options.timeoutMs ?? 30_000,
-            signal,
-          });
-        } catch (error) {
-          if (!isProviderError(error)) throw error;
-          const retry =
-            error.retryable &&
-            (error.status === 429 || (error.status ?? 0) >= 500) &&
-            attempt < MAX_ATTEMPTS;
-          if (retry) {
-            await sleep(Math.max(service.retryDelayMs, error.retryAfterMs ?? 0), signal);
-            continue;
-          }
-          const explained = error.status ? service.explainStatus(error.status) : undefined;
-          if (!explained) throw error;
-          throw new ProviderError({
-            kind: explained.kind,
-            providerId: X_PROVIDER_ID,
-            message: explained.message,
-            retryable: false,
-            status: error.status,
-          });
-        }
-      }
-    };
+    return createServiceHttp({
+      providerId: X_PROVIDER_ID,
+      headers: service.authHeaders(apiKey),
+      retryDelayMs: service.retryDelayMs,
+      explainStatus: (status) => service.explainStatus(status),
+      maxAttempts: MAX_ATTEMPTS,
+      fetch: options.fetch,
+      timeoutMs: options.timeoutMs,
+      sleep,
+      signal,
+    });
   }
 
   return {

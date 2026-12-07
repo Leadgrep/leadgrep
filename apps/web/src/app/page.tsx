@@ -63,7 +63,7 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
 
 const SOURCES = [
   { name: "Hacker News", available: true },
-  { name: "Reddit", available: false },
+  { name: "Reddit", available: true },
   { name: "X", available: true },
   { name: "LinkedIn", available: false },
   { name: "The open web", available: false },

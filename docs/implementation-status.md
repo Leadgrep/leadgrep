@@ -503,10 +503,51 @@ typecheck` does, including in CI) failed at random with "Cannot find module './r
   server key (twitterapi.io, the first key in `.env`).
 - Leads found before this change have no `metadata.via` and show plain "X (Twitter)".
 
+## Spec Phase 4: Reddit through redditapis.com (done)
+
+**Deviation from the spec:** the spec planned Reddit's official OAuth API (`REDDIT_CLIENT_ID`,
+`REDDIT_CLIENT_SECRET`, `REDDIT_USER_AGENT`). That API is closed to most new apps, so at the user's
+request Reddit goes through the third-party redditapis.com. The three official variables were never
+used and are removed from the env schema, `.env.example` and `docker-compose.yml`; `REDDIT_API_KEY`
+replaces them.
+
+### Completed
+
+- `packages/providers/src/adapters/reddit/`: `reddit` provider (availability `experimental`) with a
+  pluggable `RedditSearchService`, like X; `redditapis.ts` uses only endpoints from the service's
+  OpenAPI spec (`GET /api/reddit/search`, free `GET /account/me`), checked with live probes. One
+  exact-phrase search per keyword over the narrowest time window covering `since`, date-filtered
+  locally (the service serves `sort=new` as relevance within the window); up to 10 keywords and 2
+  pages of 100 per run. Posts record `via`, subreddit, score, comments, flair.
+- `http/service-http.ts`: the retry/error-explaining wrapper is shared by the X and Reddit providers.
+- `REDDIT_API_KEY` server key (`createServerProviderCredentials`); the Providers page shows
+  "This installation has a key for Reddit (Service: redditapis.com)".
+- Landing page and README list Reddit as available. Removed a duplicated `TWEX_API_KEY` /
+  `SOCIALDATA_API_KEY` pair from `.env.example`.
+
+### Validation results (2026-12-07)
+
+| Check                                             | Result                                                                                                                                                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint, typecheck, build                    | ✅                                                                                                                                                                                                            |
+| Unit tests                                        | ✅ (new: query building, time windows, post mapping incl. unsafe links/permalinks, paging, date filter, caps, retries, error messages, key check, server key)                                                 |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ (providers API lists Reddit; X and Reddit server keys reported with their service, never returned)                                                                                                         |
+| Live tests (`LEADGREP_LIVE_TESTS=1`, real key)    | ✅ key accepted, made-up key rejected, a real search returns normalized posts                                                                                                                                 |
+| End to end, demo account                          | ✅ Monitor "Reddit: founders looking for customers" (server key, 30-day backfill): 31 posts, 18 filtered, 13 leads scored 3–8 by Gemini, shown as "Reddit via redditapis.com"; reply drafted for the top lead |
+
+### Notes
+
+- Reddit search ignored `"phrase" OR "phrase"` (0 results) while single quoted phrases worked, hence
+  one call per keyword.
+- The first demo run's AI scoring timed out (Gemini); the queue's retry succeeded but repeated the
+  Reddit calls. Scoring after a successful search could be made a separate retry step later.
+- The 30-day backfill was done by setting the monitor's discovery cursor in the database; there is
+  no setting for a first-run lookback yet (default 72 hours).
+
 ## Next step
 
 What is left of the spec:
 
-1. Spec Phase 4: remaining providers (Reddit, LinkedIn via Apify, Firecrawl); needs the user's keys
-   to validate against the real APIs.
+1. Spec Phase 4: remaining providers (LinkedIn via Apify, Firecrawl); needs the user's keys to
+   validate against the real APIs.
 2. Rest of spec Phase 9 (documentation review) and spec Phase 10 (final validation).
