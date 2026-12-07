@@ -1,9 +1,28 @@
 import type { ProviderCredentials, ProviderId } from "../contracts/provider";
+import { X_SERVICE_IDS, type XServiceId } from "../adapters/x/service";
 
 /** Deployment-wide provider settings, as in `.env` (a subset of `@leadgrep/env`'s schema). */
 export interface ProviderEnvironment {
-  TWITTER_API_PROVIDER?: "twitterapi" | "socialdata";
+  /** Which service the server's X key is for; when unset, the first service with a key. */
+  TWITTER_API_PROVIDER?: XServiceId;
+  /** twitterapi.io key. */
   TWITTER_API_KEY?: string;
+  SOCIALDATA_API_KEY?: string;
+  TWEX_API_KEY?: string;
+}
+
+/** The X search service and key the server's environment selects, if any. */
+export function serverXService(
+  env: ProviderEnvironment,
+): { service: XServiceId; apiKey: string } | undefined {
+  const keys: Record<XServiceId, string | undefined> = {
+    twitterapi: env.TWITTER_API_KEY?.trim(),
+    socialdata: env.SOCIALDATA_API_KEY?.trim(),
+    twexapi: env.TWEX_API_KEY?.trim(),
+  };
+  const service = env.TWITTER_API_PROVIDER ?? X_SERVICE_IDS.find((id) => keys[id]);
+  const apiKey = service ? keys[service] : undefined;
+  return service && apiKey ? { service, apiKey } : undefined;
 }
 
 /**
@@ -13,11 +32,7 @@ export interface ProviderEnvironment {
 export function createServerProviderCredentials(
   env: ProviderEnvironment,
 ): (providerId: ProviderId) => ProviderCredentials | undefined {
-  const twitterKey = env.TWITTER_API_KEY?.trim();
-  // Only twitterapi.io is implemented; a socialdata key is not sent to twitterapi.io.
-  const x =
-    twitterKey && (env.TWITTER_API_PROVIDER ?? "twitterapi") === "twitterapi"
-      ? { apiKey: twitterKey }
-      : undefined;
-  return (providerId) => (providerId === "x" ? x : undefined);
+  const x = serverXService(env);
+  const xCredentials = x ? { apiKey: x.apiKey, configuration: { service: x.service } } : undefined;
+  return (providerId) => (providerId === "x" ? xCredentials : undefined);
 }

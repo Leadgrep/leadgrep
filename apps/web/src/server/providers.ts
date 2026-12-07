@@ -27,6 +27,7 @@ export async function listProviderSettings(
       provider: provider.id,
       connected: false,
       serverConfigured: false,
+      serverConfiguration: null,
       status: null,
       lastValidatedAt: null,
       configuration: {},
@@ -61,4 +62,17 @@ export async function getMonitorFormOptions(container: ServerContainer, workspac
 /** A provider's display name ("X (Twitter)"), or its id when it is no longer installed. */
 export function providerName(container: ServerContainer, providerId: string): string {
   return container.providers.find(providerId)?.displayName ?? providerId;
+}
+
+/**
+ * Where a lead came from: "X (Twitter) via SocialData" when the provider recorded the service it
+ * searched through (`metadata.via`), else the provider's name.
+ */
+export function leadSource(
+  container: ServerContainer,
+  lead: { provider: string; metadata: Record<string, unknown> },
+): string {
+  const name = providerName(container, lead.provider);
+  const via = lead.metadata.via;
+  return typeof via === "string" && via ? `${name} via ${via}` : name;
 }

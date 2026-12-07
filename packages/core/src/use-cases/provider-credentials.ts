@@ -28,12 +28,13 @@ export function credentialAad(
 function toSummary(
   provider: ProviderId,
   record: ProviderCredentialRecord | undefined,
-  serverConfigured: boolean,
+  server: ProviderCredentials | undefined,
 ): ProviderConnectionSummary {
   return {
     provider,
     connected: Boolean(record),
-    serverConfigured,
+    serverConfigured: Boolean(server?.apiKey),
+    serverConfiguration: server?.apiKey ? (server.configuration ?? {}) : null,
     status: record?.status ?? null,
     lastValidatedAt: record?.lastValidatedAt ?? null,
     configuration: record?.configuration ?? {},
@@ -81,8 +82,7 @@ export interface ProviderCredentialServiceDependencies {
 export function createProviderCredentialService(deps: ProviderCredentialServiceDependencies) {
   const { providerCredentials } = deps.repositories;
   const clock = deps.clock ?? systemClock;
-  const serverConfigured = (providerId: ProviderId) =>
-    Boolean(deps.serverCredentials?.(providerId)?.apiKey);
+  const server = (providerId: ProviderId) => deps.serverCredentials?.(providerId);
 
   function requireProvider(providerId: ProviderId) {
     const provider = deps.providers.find(providerId);
@@ -101,9 +101,7 @@ export function createProviderCredentialService(deps: ProviderCredentialServiceD
       );
       return deps.providers
         .list()
-        .map((provider) =>
-          toSummary(provider.id, records.get(provider.id), serverConfigured(provider.id)),
-        );
+        .map((provider) => toSummary(provider.id, records.get(provider.id), server(provider.id)));
     },
 
     async connect(
@@ -131,7 +129,7 @@ export function createProviderCredentialService(deps: ProviderCredentialServiceD
           : null,
         configuration: data.configuration,
       });
-      return toSummary(provider.id, record, serverConfigured(provider.id));
+      return toSummary(provider.id, record, server(provider.id));
     },
 
     /** Calls the provider to check the stored credentials and records the outcome. */

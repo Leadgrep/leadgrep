@@ -1,6 +1,6 @@
 import { createHackerNewsProvider } from "../adapters/hackernews";
 import { createMockProvider } from "../adapters/mock";
-import { createXProvider } from "../adapters/x-twitterapi";
+import { createXProvider } from "../adapters/x/provider";
 import { ProviderRegistry } from "./provider-registry";
 
 export interface BuiltinProviderOptions {

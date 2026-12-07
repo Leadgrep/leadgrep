@@ -651,12 +651,16 @@ describe("provider credentials", () => {
       repositories,
       providers,
       cipher: testCipher,
-      serverCredentials: (id) => (id === "reddit" ? { apiKey: "server-key" } : undefined),
+      serverCredentials: (id) =>
+        id === "reddit"
+          ? { apiKey: "server-key", configuration: { service: "example" } }
+          : undefined,
     });
     const connections = await service.listConnections(workspaceId);
     expect(connections.find((c) => c.provider === "reddit")).toMatchObject({
       connected: false,
       serverConfigured: true,
+      serverConfiguration: { service: "example" },
     });
     expect(connections.find((c) => c.provider === "hackernews")?.serverConfigured).toBe(false);
     expect(JSON.stringify(connections)).not.toContain("server-key");
@@ -678,6 +682,7 @@ describe("provider credentials", () => {
       provider: "reddit",
       connected: true,
       serverConfigured: false,
+      serverConfiguration: null,
       status: "unvalidated",
       lastValidatedAt: null,
       configuration: { userAgent: "leadgrep/0.1" },

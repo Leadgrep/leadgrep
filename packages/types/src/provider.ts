@@ -108,6 +108,8 @@ export interface ProviderConnectionSummary {
   connected: boolean;
   /** The installation has credentials for this provider (environment); used when not `connected`. */
   serverConfigured: boolean;
+  /** Non-secret settings of the installation's credentials (e.g. which X service), if any. */
+  serverConfiguration: JsonObject | null;
   status: ProviderCredentialStatus | null;
   lastValidatedAt: Date | null;
   configuration: JsonObject;

@@ -80,7 +80,7 @@ export function AIKeyForm({
           id={fieldId("apiKey")}
           name="apiKey"
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           spellCheck={false}
           required
           placeholder={saved ? "Saved (enter a new key to replace it)" : undefined}

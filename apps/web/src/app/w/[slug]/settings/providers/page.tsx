@@ -1,3 +1,4 @@
+import type { ProviderConfigField } from "@leadgrep/providers";
 import type { Metadata } from "next";
 import { LocalTime } from "@/components/app/local-time";
 import { PageHeader } from "@/components/app/page-header";
@@ -8,6 +9,19 @@ import { listProviderSettings } from "@/server/providers";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Providers" };
+
+/** " (Service: SocialData)": the non-secret choices behind a key, by their labels. */
+function describeChoices(
+  fields: ProviderConfigField[],
+  configuration: Record<string, unknown> | null,
+): string {
+  const parts = fields.flatMap((field) => {
+    const value = configuration?.[field.key];
+    const label = field.options?.find((option) => option.value === value)?.label;
+    return label ? [`${field.label}: ${label}`] : [];
+  });
+  return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
 
 const STATUS_LABELS = {
   unvalidated: "Not tested",
@@ -70,8 +84,13 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
               provider.connection.serverConfigured &&
               !provider.connection.connected ? (
                 <p>
-                  This installation has a key for {provider.displayName}, so monitors can use it
-                  now. Add this workspace&apos;s own key below to use a separate account instead.
+                  This installation has a key for {provider.displayName}
+                  {describeChoices(
+                    provider.metadata.configFields,
+                    provider.connection.serverConfiguration,
+                  )}
+                  , so monitors can use it now. Add this workspace&apos;s own key below to use a
+                  separate account instead.
                 </p>
               ) : null}
               {provider.connection.lastValidatedAt ? (

@@ -61,7 +61,12 @@ export interface StartWorkerOptions {
     | "GEMINI_API_KEY"
     | "OPENAI_API_KEY"
   > &
-    Partial<Pick<WorkerEnv, "TWITTER_API_PROVIDER" | "TWITTER_API_KEY">>;
+    Partial<
+      Pick<
+        WorkerEnv,
+        "TWITTER_API_PROVIDER" | "TWITTER_API_KEY" | "SOCIALDATA_API_KEY" | "TWEX_API_KEY"
+      >
+    >;
   logger: Logger;
   /** Source providers. Default: the built-in registry (plus the mock when enabled). */
   providers?: ProviderRegistry;

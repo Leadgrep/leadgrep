@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { INTENT_CATEGORY_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
-import { providerName } from "@/server/providers";
+import { leadSource } from "@/server/providers";
 import { loadOrNotFound, requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -34,7 +34,7 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
         title={lead.title ?? (storyTitle ? `Comment on “${storyTitle}”` : "Post")}
         description={
           <>
-            {providerName(services, lead.provider)}
+            {leadSource(services, lead)}
             {lead.authorHandle ? <> · @{lead.authorHandle}</> : null} ·{" "}
             <LocalTime value={lead.publishedAt ?? lead.discoveredAt} />
           </>

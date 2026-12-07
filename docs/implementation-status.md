@@ -461,8 +461,47 @@ typecheck` does, including in CI) failed at random with "Cannot find module './r
   tier.
 - Model output for X asked for at most 260 characters; one draft was 266 (fits X's 280 limit, where a
   link counts as 23).
-- `TWITTER_API_PROVIDER=socialdata` is accepted by the env schema but not implemented; it disables the
-  server key rather than sending it to the wrong service.
+- (Superseded by the next section: SocialData and TwexAPI are now implemented.)
+
+## Spec Phase 4: X through twitterapi.io, SocialData or TwexAPI (done)
+
+### Completed
+
+- `packages/providers/src/adapters/x/`: one `x` provider with pluggable search services
+  (`XSearchService`): `twitterapi.ts`, `socialdata.ts`, `twexapi.ts`, each built only on endpoints from
+  the service's own docs (TwexAPI: its OpenAPI spec) and checked with live probes. `provider.ts` picks
+  the service from `configuration.service` (default `twitterapi`, so existing keys keep working),
+  retries 429/5xx with a per-service delay, pages, de-duplicates and maps statuses to clear messages.
+  The old `x-twitterapi.ts` is gone.
+- `ProviderConfigField` gained `options` and `defaultValue`; the provider form shows options as a
+  dropdown placed before the key field. X's "Service" field lists the three services.
+- Env: `TWITTER_API_PROVIDER` (`twitterapi | socialdata | twexapi`, no longer defaulted),
+  `TWITTER_API_KEY`, `SOCIALDATA_API_KEY`, `TWEX_API_KEY`; `docker-compose.yml` and `.env.example`
+  pass/document them. `serverXService(env)` picks the chosen or first configured service and never
+  sends a key to another service.
+- `ProviderConnectionSummary.serverConfiguration`: the Providers page says which service the server
+  key is for. Leads record `metadata.via`; the inbox and lead page show "X (Twitter) via SocialData".
+- Key inputs use `autocomplete="new-password"` (Chrome was filling the X key field with the saved
+  login password).
+
+### Validation results (2026-12-07)
+
+| Check                                             | Result                                                                                                                                                                           |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint, typecheck, build                    | ✅                                                                                                                                                                               |
+| Unit tests                                        | ✅ 241 (new: each service's tweet format, endpoints/headers, paging incl. TwexAPI's empty last page, retries, per-service errors, key checks, service choice, server key choice) |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ 59                                                                                                                                                                            |
+| Live tests (`LEADGREP_LIVE_TESTS=1`, real keys)   | ✅ 7: for each of twitterapi.io, SocialData and TwexAPI the key is accepted, a made-up key rejected and a real search returns normalized posts                                   |
+| End to end, demo account, SocialData              | ✅ "Test connection" → Working; monitor "X via SocialData: CRM shoppers": 14 tweets, 11 filtered, 3 leads scored by Gemini, shown as "X (Twitter) via SocialData"                |
+| End to end, demo account, TwexAPI                 | ✅ "Test connection" → Working; monitor "X via TwexAPI: email outreach tools": 30 tweets, 27 filtered, 3 leads, shown as "X (Twitter) via TwexAPI"                               |
+
+### Notes
+
+- SocialData's first key check in the demo failed: four HTTP 500s in a row ("Failed to fetch data
+  from Twitter", on their side); a retry a minute later passed. Their 500s are retried like 503s.
+- The demo workspace now stores its own TwexAPI key; "Remove" on the Providers page returns it to the
+  server key (twitterapi.io, the first key in `.env`).
+- Leads found before this change have no `metadata.via` and show plain "X (Twitter)".
 
 ## Next step
 

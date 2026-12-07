@@ -34,7 +34,7 @@ describe("parseServerEnv", () => {
     expect(env.NODE_ENV).toBe("development");
     expect(env.LOG_LEVEL).toBe("info");
     expect(env.AI_PROVIDER).toBe("gemini");
-    expect(env.TWITTER_API_PROVIDER).toBe("twitterapi");
+    expect(env.TWITTER_API_PROVIDER).toBeUndefined();
     expect(env.GEMINI_API_KEY).toBeUndefined();
   });
 

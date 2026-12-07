@@ -1,6 +1,6 @@
 /**
  * @leadgrep/providers — source provider contracts, registry, errors and HTTP helpers.
- * Adapters: Hacker News, X (via twitterapi.io) and the labelled mock provider.
+ * Adapters: Hacker News, X (via twitterapi.io, SocialData or TwexAPI) and the labelled mock provider.
  */
 export type {
   LeadGrepProvider,
@@ -33,15 +33,23 @@ export {
 } from "./adapters/hackernews";
 export { createMockProvider, MOCK_LABEL } from "./adapters/mock";
 export {
-  buildXQueries,
   createXProvider,
-  normalizeTweet,
-  parseXDate,
-  toXTerm,
+  DEFAULT_X_SERVICE,
+  X_SEARCH_SERVICES,
   type XProviderOptions,
-} from "./adapters/x-twitterapi";
+} from "./adapters/x/provider";
+export {
+  isXServiceId,
+  X_SERVICE_IDS,
+  type XHttp,
+  type XSearchPage,
+  type XSearchService,
+  type XServiceId,
+} from "./adapters/x/service";
+export { buildXQueries, parseXDate, toXTerm, tweetToPost, type XTweet } from "./adapters/x/shared";
 export {
   createServerProviderCredentials,
+  serverXService,
   type ProviderEnvironment,
 } from "./registry/server-credentials";
 export { createBuiltinProviderRegistry, type BuiltinProviderOptions } from "./registry/builtin";

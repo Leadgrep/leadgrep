@@ -84,10 +84,15 @@ export const providerConfig = {
   REDDIT_CLIENT_ID: optionalString,
   REDDIT_CLIENT_SECRET: optionalString,
   REDDIT_USER_AGENT: optionalString,
-  TWITTER_API_PROVIDER: z
-    .preprocess(blankToUndefined, z.enum(["twitterapi", "socialdata"]).optional())
-    .transform((value) => value ?? "twitterapi"),
+  /** Which X search service the server's key is for; unset: the first one with a key. */
+  TWITTER_API_PROVIDER: z.preprocess(
+    blankToUndefined,
+    z.enum(["twitterapi", "socialdata", "twexapi"]).optional(),
+  ),
+  /** twitterapi.io key. */
   TWITTER_API_KEY: optionalString,
+  SOCIALDATA_API_KEY: optionalString,
+  TWEX_API_KEY: optionalString,
   APIFY_API_TOKEN: optionalString,
   APIFY_LINKEDIN_ACTOR_ID: optionalString,
   FIRECRAWL_API_KEY: optionalString,

@@ -2,7 +2,7 @@
 
 import type { ProviderConfigField, ProviderCredentialField } from "@leadgrep/providers";
 import type { FormEvent } from "react";
-import { Field, FormError } from "@/components/app/field";
+import { Field, FormError, selectClassName } from "@/components/app/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApiAction } from "@/hooks/use-api-action";
@@ -51,8 +51,43 @@ export function ProviderCredentialsForm({
     });
   }
 
+  function renderConfigField(field: ProviderConfigField) {
+    const id = `${providerId}-${field.key}`;
+    const stored = configuration[field.key];
+    const value = typeof stored === "string" ? stored : (field.defaultValue ?? "");
+    return (
+      <Field key={field.key} label={field.label} htmlFor={id} hint={field.description}>
+        {field.options ? (
+          <select
+            id={id}
+            name={`config.${field.key}`}
+            className={selectClassName}
+            required={field.required}
+            defaultValue={value}
+          >
+            {field.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Input
+            id={id}
+            name={`config.${field.key}`}
+            required={field.required}
+            placeholder={field.placeholder}
+            defaultValue={value}
+          />
+        )}
+      </Field>
+    );
+  }
+
   return (
     <form onSubmit={onSubmit} className="space-y-4">
+      {/* Choices (e.g. which service) first: the key fields below depend on them. */}
+      {configFields.filter((field) => field.options).map(renderConfigField)}
       {credentialFields.map((field) => (
         <Field
           key={field.key}
@@ -65,32 +100,13 @@ export function ProviderCredentialsForm({
             id={`${providerId}-${field.key}`}
             name={field.key}
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
             required={field.key === "apiKey"}
             placeholder={connected ? "Saved (enter a new value to replace)" : undefined}
           />
         </Field>
       ))}
-      {configFields.map((field) => (
-        <Field
-          key={field.key}
-          label={field.label}
-          htmlFor={`${providerId}-${field.key}`}
-          hint={field.description}
-        >
-          <Input
-            id={`${providerId}-${field.key}`}
-            name={`config.${field.key}`}
-            required={field.required}
-            placeholder={field.placeholder}
-            defaultValue={
-              typeof configuration[field.key] === "string"
-                ? (configuration[field.key] as string)
-                : ""
-            }
-          />
-        </Field>
-      ))}
+      {configFields.filter((field) => !field.options).map(renderConfigField)}
       <FormError message={save.error ?? check.error} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={save.pending}>

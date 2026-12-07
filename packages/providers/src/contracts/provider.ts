@@ -26,13 +26,17 @@ export interface ProviderCredentialField {
   description?: string;
 }
 
-/** A non-secret setting (e.g. Apify actor id, Reddit user agent). */
+/** A non-secret setting (e.g. Apify actor id, Reddit user agent, which search service to use). */
 export interface ProviderConfigField {
   key: string;
   label: string;
   required: boolean;
   description?: string;
   placeholder?: string;
+  /** Used when nothing is stored yet. */
+  defaultValue?: string;
+  /** When set, the value must be one of these (shown as a dropdown). */
+  options?: { value: string; label: string }[];
 }
 
 /** Display and setup information shown on the provider settings page. */

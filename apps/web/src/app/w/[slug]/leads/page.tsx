@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INTENT_CATEGORY_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
-import { providerName } from "@/server/providers";
+import { leadSource } from "@/server/providers";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Lead inbox" };
@@ -153,7 +153,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
               key={lead.id}
               lead={lead}
               href={`${base}/${lead.id}`}
-              source={providerName(services, lead.provider)}
+              source={leadSource(services, lead)}
             />
           ))}
         </ul>
