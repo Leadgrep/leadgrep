@@ -11,6 +11,8 @@ export interface ProviderEnvironment {
   TWEX_API_KEY?: string;
   /** redditapis.com key. */
   REDDIT_API_KEY?: string;
+  /** SocialCrawl key (LinkedIn). */
+  SOCIALCRAWL_API_TOKEN?: string;
 }
 
 /** The X search service and key the server's environment selects, if any. */
@@ -36,9 +38,13 @@ export function createServerProviderCredentials(
 ): (providerId: ProviderId) => ProviderCredentials | undefined {
   const x = serverXService(env);
   const redditKey = env.REDDIT_API_KEY?.trim();
+  const linkedInKey = env.SOCIALCRAWL_API_TOKEN?.trim();
   const credentials: Partial<Record<ProviderId, ProviderCredentials>> = {
     x: x ? { apiKey: x.apiKey, configuration: { service: x.service } } : undefined,
     reddit: redditKey ? { apiKey: redditKey, configuration: { service: "redditapis" } } : undefined,
+    linkedin: linkedInKey
+      ? { apiKey: linkedInKey, configuration: { service: "socialcrawl" } }
+      : undefined,
   };
   return (providerId) => credentials[providerId];
 }

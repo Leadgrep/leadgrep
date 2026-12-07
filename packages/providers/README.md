@@ -5,11 +5,37 @@ Source provider contracts, registry, errors, HTTP helper and adapters.
 | Provider     | Status       | Notes                                                                                                                  |
 | ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `hackernews` | stable       | Public Algolia HN Search API, no key. Phrase search per keyword, no typo tolerance, URLs ignored.                      |
+| `linkedin`   | experimental | LinkedIn posts through a third-party API: [SocialCrawl](https://www.socialcrawl.dev/docs/linkedin) (paid per page).    |
 | `reddit`     | experimental | Reddit posts through a third-party API: [redditapis.com](https://docs.redditapis.com) (paid, $0.0015 per search call). |
 | `x`          | experimental | X (Twitter) through a search service the user picks: twitterapi.io, SocialData or TwexAPI (paid).                      |
 | `mock`       | dev          | Fake posts labelled `[MOCK DATA]`, example.com links. Only with `ENABLE_MOCK_PROVIDER=true`.                           |
 
-LinkedIn (Apify) and Firecrawl adapters come in a later phase.
+A Firecrawl (open web) adapter comes in a later phase.
+
+### LinkedIn through a third-party API
+
+LinkedIn has no public search API, so the `linkedin` provider goes through a third-party service,
+built the same way as X's and Reddit's: `adapters/linkedin/provider.ts` (service choice, paging,
+date filter, post → lead) and one file per service implementing `LinkedInSearchService`.
+
+- **SocialCrawl** (`socialcrawl`), endpoints from its docs (https://www.socialcrawl.dev/llms-linkedin.txt)
+  and OpenAPI spec: `GET /v1/linkedin/search/posts` (`query`, `sort_by=date_posted`, `date_posted`,
+  `since`, `cursor`, `judgments=off`) and the free `GET /v1/credits/balance` for the key check. The
+  key travels in `x-api-key`. A page of about 10 posts costs 5 credits; a page emptied by `since` is
+  free and 5xx answers are refunded. New accounts get 100 free credits.
+- One date-sorted search per keyword (lower-cased and quoted so it cannot form LinkedIn's `AND`/`OR`/
+  `NOT` operators), limited by LinkedIn's narrowest date filter and `since`. LinkedIn matches loosely
+  (quotes do not force an exact phrase); LeadGrep's own keyword filter decides what becomes a lead,
+  so exact multi-word phrases match few LinkedIn posts. Prefer short keywords.
+- Cost cap: 5 keywords and 2 pages per run (50 credits at most); paging stops at a page `since` cut
+  short. Keep LinkedIn monitors few and slow.
+- Links are the post's `linkedin.com/feed/update/urn:li:activity:<id>` URL (validated, else rebuilt
+  from the id); author profile links are kept only when they are `linkedin.com/in|company/…`.
+  Metadata: `authorHeadline`, `authorType`, `likes`, `numComments`, `shares`, `via`.
+- 429 and 5xx are retried up to 4 times (`Retry-After` honoured); 401/403 (bad key), 402 (no
+  credits) and 400/422 fail at once. An unexpected response body is not retried: retrying would pay
+  for the same pages again.
+- Server key: `SOCIALCRAWL_API_TOKEN`, offered to every workspace without its own key.
 
 ### Reddit through a third-party API
 

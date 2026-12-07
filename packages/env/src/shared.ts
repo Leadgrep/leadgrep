@@ -92,8 +92,8 @@ export const providerConfig = {
   TWITTER_API_KEY: optionalString,
   SOCIALDATA_API_KEY: optionalString,
   TWEX_API_KEY: optionalString,
-  APIFY_API_TOKEN: optionalString,
-  APIFY_LINKEDIN_ACTOR_ID: optionalString,
+  /** SocialCrawl key (LinkedIn search through a third-party API). */
+  SOCIALCRAWL_API_TOKEN: optionalString,
   FIRECRAWL_API_KEY: optionalString,
 };
 

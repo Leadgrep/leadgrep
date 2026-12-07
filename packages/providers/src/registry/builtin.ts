@@ -1,4 +1,5 @@
 import { createHackerNewsProvider } from "../adapters/hackernews";
+import { createLinkedInProvider } from "../adapters/linkedin/provider";
 import { createMockProvider } from "../adapters/mock";
 import { createRedditProvider } from "../adapters/reddit/provider";
 import { createXProvider } from "../adapters/x/provider";
@@ -16,6 +17,7 @@ export function createBuiltinProviderRegistry(
 ): ProviderRegistry {
   const registry = new ProviderRegistry()
     .register(createHackerNewsProvider({ fetch: options.fetch }))
+    .register(createLinkedInProvider({ fetch: options.fetch }))
     .register(createRedditProvider({ fetch: options.fetch }))
     .register(createXProvider({ fetch: options.fetch }));
   if (options.enableMock) registry.register(createMockProvider());

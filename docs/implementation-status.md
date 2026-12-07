@@ -544,10 +544,57 @@ replaces them.
 - The 30-day backfill was done by setting the monitor's discovery cursor in the database; there is
   no setting for a first-run lookback yet (default 72 hours).
 
+## Spec Phase 4: LinkedIn through SocialCrawl (done)
+
+**Deviation from the spec:** the spec planned LinkedIn through an Apify Actor (`APIFY_API_TOKEN`,
+`APIFY_LINKEDIN_ACTOR_ID`). At the user's request LinkedIn goes through SocialCrawl
+(`SOCIALCRAWL_API_TOKEN`) instead; the two Apify variables were never used and are removed from the
+env schema, `.env.example` and `docker-compose.yml`. Bright Data was tried first and dropped: its
+LinkedIn posts scraper cannot search by keyword (only by post, profile or company URL), and the
+documented workaround (Google `site:linkedin.com/posts` through its SERP API) returned mostly Google
+redirect links (`/goto?url=…`) instead of post URLs. No Bright Data code was written.
+
+### Completed
+
+- `packages/providers/src/adapters/linkedin/`: `linkedin` provider (availability `experimental`) with
+  a pluggable `LinkedInSearchService`, like X and Reddit; `socialcrawl.ts` uses only endpoints from
+  SocialCrawl's docs and OpenAPI spec (`GET /v1/linkedin/search/posts`, free
+  `GET /v1/credits/balance`), checked with live probes. One date-sorted search per keyword limited
+  by LinkedIn's date filter and `since`; at most 5 keywords and 2 pages (≈10 posts, 5 credits each)
+  per run, stopping at a page `since` cut short. Posts record `via`, author headline and type,
+  likes, comments and shares; post and profile links are validated.
+- `SOCIALCRAWL_API_TOKEN` server key (`createServerProviderCredentials`); the Providers page shows
+  "This installation has a key for LinkedIn (Service: SocialCrawl)".
+- Landing page and README list LinkedIn as available.
+
+### Validation results (2026-12-08)
+
+| Check                                             | Result                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| format, lint, typecheck, build                    | ✅                                                                                                                                                                                                                                                                       |
+| Unit tests                                        | ✅ (new: query building, date filter, post mapping incl. deleted rows and unsafe links, paging and caps, a page emptied by `since`, retries, error messages, key check, server key)                                                                                      |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ (providers API lists LinkedIn; its server key is reported with its service, never returned)                                                                                                                                                                           |
+| Live tests (`LEADGREP_LIVE_TESTS=1`, real key)    | ✅ key accepted, made-up key rejected, a real search returns normalized posts (10 credits)                                                                                                                                                                               |
+| End to end, demo account                          | ✅ Monitor "LinkedIn: AI SRE & RL environments" (Agent infra project, server key, 72-hour first run, paused): 56 posts, 12 without a keyword, 17 low intent, 27 leads scored by Gemini, shown as "LinkedIn via SocialCrawl"; reply drafted for the top lead. 30 credits. |
+
+### Notes
+
+- **Bug found in the demo:** a page emptied by `since` comes back with `pagination.page_size: 0`,
+  which the first schema rejected. The worker retried the whole job three times and each attempt
+  paid for its pages again (about 60 credits). Fixed (tolerant pagination, regression test), and an
+  unexpected SocialCrawl response is no longer retried. The same risk exists for every paid
+  provider: a failure late in a run (or in AI scoring) repeats all of the run's paid searches. Worth
+  fixing in core: keep fetched posts across retries, or retry only the failed step.
+- LinkedIn's search matches loosely: quotes do not force a phrase. LeadGrep's keyword filter then
+  drops posts without the exact keyword, so multi-word phrases rarely match ("need a crm": 19
+  posts, 0 matches). Short keywords work best.
+- A CRM-shopper monitor in the LeadGrep project produced no leads: Gemini rightly scored CRM posts
+  as low intent for a lead-discovery product. It is left paused in the demo workspace.
+
 ## Next step
 
 What is left of the spec:
 
-1. Spec Phase 4: remaining providers (LinkedIn via Apify, Firecrawl); needs the user's keys to
-   validate against the real APIs.
+1. Spec Phase 4: the remaining provider (Firecrawl, open web); needs the user's key to validate
+   against the real API.
 2. Rest of spec Phase 9 (documentation review) and spec Phase 10 (final validation).

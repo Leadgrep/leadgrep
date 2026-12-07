@@ -65,7 +65,7 @@ const SOURCES = [
   { name: "Hacker News", available: true },
   { name: "Reddit", available: true },
   { name: "X", available: true },
-  { name: "LinkedIn", available: false },
+  { name: "LinkedIn", available: true },
   { name: "The open web", available: false },
 ];
 

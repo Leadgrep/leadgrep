@@ -6,9 +6,9 @@
 describing problems your product solves, scores their buying intent with AI, and collects
 qualified opportunities in a single lead inbox.
 
-> **Status: early development.** Hacker News, Reddit (via redditapis.com) and X (via twitterapi.io,
-> SocialData or TwexAPI) discovery, AI scoring and reply drafts (Gemini or OpenAI), the web app and
-> Docker deployment work today. LinkedIn (via compatible providers) and the open web are being added. See [`docs/implementation-status.md`](docs/implementation-status.md).
+> **Status: early development.** Hacker News, LinkedIn (via SocialCrawl), Reddit (via redditapis.com)
+> and X (via twitterapi.io, SocialData or TwexAPI) discovery, AI scoring and reply drafts (Gemini or
+> OpenAI), the web app and Docker deployment work today. The open web is being added. See [`docs/implementation-status.md`](docs/implementation-status.md).
 
 ## Self-hosted vs. managed cloud
 

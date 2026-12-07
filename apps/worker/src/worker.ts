@@ -69,6 +69,7 @@ export interface StartWorkerOptions {
         | "SOCIALDATA_API_KEY"
         | "TWEX_API_KEY"
         | "REDDIT_API_KEY"
+        | "SOCIALCRAWL_API_TOKEN"
       >
     >;
   logger: Logger;

@@ -90,9 +90,9 @@ curl http://127.0.0.1:3001/health      # 200 {"status":"ok","checks":{"database"
 The worker registers two BullMQ job schedulers on start (idempotent): a monitor-scheduling tick every 60s
 and an hourly stale-run cleanup. It processes the `monitor-scheduling` and `maintenance` queues.
 It processes three queues: `monitor-scheduling` (tick + dispatch), `provider-search` (the discovery
-pipeline) and `maintenance`. Built-in providers: **Hacker News** (no key needed), **Reddit** (via
-redditapis.com, `REDDIT_API_KEY`) and **X** (via twitterapi.io, SocialData or TwexAPI). LinkedIn and
-Firecrawl adapters come later.
+pipeline) and `maintenance`. Built-in providers: **Hacker News** (no key needed), **LinkedIn** (via
+SocialCrawl, `SOCIALCRAWL_API_TOKEN`), **Reddit** (via redditapis.com, `REDDIT_API_KEY`) and **X**
+(via twitterapi.io, SocialData or TwexAPI). A Firecrawl adapter comes later.
 
 AI scoring uses `AI_PROVIDER` (`gemini` or `openai`) with `GEMINI_API_KEY` / `OPENAI_API_KEY` and an
 optional `AI_MODEL` (defaults: `gemini-flash-latest`, `gpt-5.4-mini`). Without a key, posts that match

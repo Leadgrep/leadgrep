@@ -136,11 +136,11 @@ describe("built-in registry", () => {
       createBuiltinProviderRegistry()
         .list()
         .map((p) => p.id),
-    ).toEqual(["hackernews", "reddit", "x"]);
+    ).toEqual(["hackernews", "linkedin", "reddit", "x"]);
     expect(
       createBuiltinProviderRegistry({ enableMock: true })
         .list()
         .map((p) => p.id),
-    ).toEqual(["hackernews", "reddit", "x", "mock"]);
+    ).toEqual(["hackernews", "linkedin", "reddit", "x", "mock"]);
   });
 });

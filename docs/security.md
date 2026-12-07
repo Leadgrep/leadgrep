@@ -15,12 +15,12 @@
 - Credentials are stored only in `provider_credentials.encrypted_*` columns and are never returned
   to the browser (`ProviderConnectionSummary` carries no secret material).
 - Back up `ENCRYPTION_KEY` separately from the database. Without it, stored credentials cannot be recovered.
-- Installation-wide keys from the environment (`REDDIT_API_KEY`, `TWITTER_API_KEY`,
-  `SOCIALDATA_API_KEY`, `TWEX_API_KEY`) are used only by the worker when a workspace has not stored its own. The web app only
+- Installation-wide keys from the environment (`REDDIT_API_KEY`, `SOCIALCRAWL_API_TOKEN`,
+  `TWITTER_API_KEY`, `SOCIALDATA_API_KEY`, `TWEX_API_KEY`) are used only by the worker when a workspace has not stored its own. The web app only
   learns that one exists and its non-secret settings (`serverConfigured`, `serverConfiguration`, e.g.
   which X service), never its value. A server key is only ever sent to the service it belongs to.
-- Provider keys travel only in request headers (twitterapi.io: `x-api-key`; SocialData, TwexAPI and
-  redditapis.com: `Authorization: Bearer`), never in URLs, and provider error messages never include them.
+- Provider keys travel only in request headers (twitterapi.io and SocialCrawl: `x-api-key`;
+  SocialData, TwexAPI and redditapis.com: `Authorization: Bearer`), never in URLs, and provider error messages never include them.
 - Key fields use `autocomplete="new-password"` so browsers do not fill them with saved passwords.
 
 ## Authentication
