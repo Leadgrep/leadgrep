@@ -1035,6 +1035,21 @@ pins the release version; the `@leadgrep/*` packages are versioned but not publi
 - Next candidate: `v0.1.0-rc.2` on the fixed commit. Nothing was published for rc.1 (packages
   private, no release).
 
+### `v0.1.0-rc.2` passed (2026-12-08)
+
+- The Release workflow passed. Both images are multi-platform indexes with linux/amd64 and
+  linux/arm64 (plus build attestations), tagged `0.1.0-rc.2` only: no `latest` or `0.1` for a
+  prerelease. The packages were made public.
+- The GitHub prerelease has the changelog notes, `docker-compose.yml` and `env.example`.
+- **Install from the release files only** (empty folder, port 3090, `LEADGREP_VERSION=0.1.0-rc.2`,
+  no AI or provider key):
+  - images pulled from GHCR; all services healthy, `migrate` exited 0;
+  - sign up, workspace, project, Hacker News monitor;
+  - "Run now": 22 posts → 22 leads (unscored, no AI key), listed in the inbox;
+  - the lead has its `created` event, the status change works, the pages render;
+  - no errors in the logs. Removed afterwards (`down -v`).
+- Remaining: tag `v0.1.0` on the same commit.
+
 ## Next step
 
 Every spec phase and the Phase 10 follow-ups are done. To publish v0.1.0 (`docs/releasing.md`):
