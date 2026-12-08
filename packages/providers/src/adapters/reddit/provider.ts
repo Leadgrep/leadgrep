@@ -7,7 +7,7 @@ import type {
 } from "../../contracts/provider";
 import { isProviderError, providerErrors } from "../../errors/provider-errors";
 import { createServiceHttp, defaultSleep, type ServiceHttp } from "../../http/service-http";
-import { SOCIALCRAWL_ACCOUNT_ID } from "../../socialcrawl/client";
+import { SOCIALCRAWL_ACCOUNT_ID, SOCIALCRAWL_KEY_STEP } from "../../socialcrawl/client";
 import { redditApisService } from "./redditapis";
 import { socialCrawlRedditService } from "./socialcrawl";
 import {
@@ -179,8 +179,7 @@ export function createRedditProvider(options: RedditProviderOptions = {}): LeadG
     requiresCredentials: true,
     credentialAccount: SOCIALCRAWL_ACCOUNT_ID,
     metadata: {
-      description:
-        "Public Reddit posts, searched through a third-party Reddit API (the official API is closed to most new apps).",
+      description: "Public Reddit posts that match your keywords.",
       availability: "experimental",
       homepageUrl: "https://www.reddit.com",
       docsUrl: "https://github.com/Leadgrep/leadgrep/blob/main/packages/providers/README.md",
@@ -188,7 +187,7 @@ export function createRedditProvider(options: RedditProviderOptions = {}): LeadG
         {
           key: "apiKey",
           label: "API key",
-          description: "The key for the service chosen above.",
+          description: "The key for the service chosen above. Stored encrypted.",
         },
       ],
       configFields: [
@@ -196,21 +195,34 @@ export function createRedditProvider(options: RedditProviderOptions = {}): LeadG
           key: "service",
           label: "Service",
           required: true,
-          description: "Which Reddit API to use.",
-          defaultValue: DEFAULT_REDDIT_SERVICE,
-          options: Object.values(services).map((service) => ({
+          description: "Which service this key is for.",
+          // The section offers the standalone service first; SocialCrawl here means a separate key.
+          defaultValue: "redditapis",
+          options: [
+            ...Object.values(services).filter((service) => service.id !== SOCIALCRAWL_ACCOUNT_ID),
+            ...Object.values(services).filter((service) => service.id === SOCIALCRAWL_ACCOUNT_ID),
+          ].map((service) => ({
             value: service.id,
-            label: service.name,
+            label:
+              service.id === SOCIALCRAWL_ACCOUNT_ID
+                ? `${service.name} (a different key)`
+                : service.name,
           })),
         },
       ],
       setupInstructions: [
-        ...Object.values(services).map((service) => service.setup),
-        "With a SocialCrawl key saved above, Reddit works without a key of its own. For redditapis.com, choose it, paste its key and save; or set REDDIT_API_KEY on the server.",
+        SOCIALCRAWL_KEY_STEP,
+        "1 SocialCrawl credit per page of 25 posts; at most 2 pages per keyword and run.",
+      ],
+      standaloneSetup: [
+        ...Object.values(services)
+          .filter((service) => service.id !== SOCIALCRAWL_ACCOUNT_ID)
+          .map((service) => service.setup),
+        "Save its key here for this workspace, or set REDDIT_API_KEY and REDDIT_API_PROVIDER=redditapis on the server.",
       ],
       notes: [
         "Searches posts (not comments), up to 10 keywords per run, each as an exact phrase.",
-        "A paid third-party service, not Reddit's official API; it may change without notice.",
+        "Searched through a paid third-party service, not Reddit's official API (closed to most new apps); it may change without notice.",
       ],
     },
 

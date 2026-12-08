@@ -7,7 +7,7 @@ Source provider contracts, registry, errors, HTTP helper and adapters.
 | `hackernews`    | stable       | Public Algolia HN Search API, no key. Phrase search per keyword, no typo tolerance, URLs ignored. |
 | `linkedin`      | experimental | LinkedIn posts through SocialCrawl (5 credits per page of about 10 posts).                        |
 | `reddit`        | experimental | Reddit posts through SocialCrawl (default, 1 credit per 25 posts) or redditapis.com.              |
-| `x`             | experimental | X (Twitter) through SocialCrawl (default), twitterapi.io, SocialData or TwexAPI.                  |
+| `x`             | experimental | X (Twitter) through SocialCrawl (default, 1 credit per ~20 tweets) or TwexAPI.                    |
 | `threads`       | experimental | Threads posts through SocialCrawl (1 credit per page of about 15 posts).                          |
 | `bluesky`       | experimental | Bluesky posts through SocialCrawl (1 credit per call).                                            |
 | `quora`         | experimental | Quora questions through SocialCrawl (5 credits per keyword and run, up to 10 questions).          |
@@ -25,12 +25,12 @@ Hacker News keeps its free official API.
   account id `socialcrawl` (`PUT /api/v1/workspaces/:id/providers/socialcrawl/credentials`, then
   `POST …/socialcrawl/validate`). Providers that can use it name it as their `credentialAccount`.
 - **Which key a search uses** (core's `createCredentialResolver`):
-  1. the provider's own saved key (e.g. an X key for twitterapi.io);
+  1. the provider's own saved key (e.g. an X key for TwexAPI);
   2. the workspace's SocialCrawl key, passed with `configuration.service = "socialcrawl"`;
   3. the server's keys from the environment.
 - **Server key.** `SOCIALCRAWL_API_TOKEN` is offered to every SocialCrawl source, X and Reddit
-  included: SocialCrawl is the default. The standalone keys (`TWITTER_API_KEY`,
-  `SOCIALDATA_API_KEY`, `TWEX_API_KEY`, `REDDIT_API_KEY`) are used only when
+  included: SocialCrawl is the default. The standalone keys (`TWEX_API_KEY`,
+  `REDDIT_API_KEY`) are used only when
   `TWITTER_API_PROVIDER` / `REDDIT_API_PROVIDER` picks their service, or when no SocialCrawl key is
   set.
 - **Shared code** (`socialcrawl/`):
@@ -132,40 +132,37 @@ date filter, post → lead) and one file per service implementing `RedditSearchS
 - Shared with X: `createServiceHttp` (`http/service-http.ts`) sends a service's auth headers, retries
   429/5xx and turns its documented statuses into clear errors.
 
-### X (Twitter): one provider, several search services
+### X (Twitter): SocialCrawl, or TwexAPI standalone
 
 There is no affordable official API for searching X, so the `x` provider goes through a third-party
-service. Each workspace picks one in its X settings (`configuration.service`, a dropdown next to the
-key). SocialCrawl is the default and needs no X key when the workspace saved its SocialCrawl key;
-keys saved before the choice existed are twitterapi.io keys.
+service. SocialCrawl is the default and needs no X key. A workspace can instead save a TwexAPI key
+under "Use a standalone service instead" on the X card (`configuration.service`). Credentials with no
+service use SocialCrawl. twitterapi.io and SocialData were supported until 2026-12-08; keys saved for
+them now fail with a message asking to remove or replace them.
 
-| Service (`service`)          | Search endpoint                                                               | Auth                    | Key check                            | Price (their docs)                 |
-| ---------------------------- | ----------------------------------------------------------------------------- | ----------------------- | ------------------------------------ | ---------------------------------- |
-| SocialCrawl (`socialcrawl`)  | `GET /v1/twitter/search/tweets` (`query`, `sort=latest`, `since`, `cursor`)   | `x-api-key` header      | `GET /v1/credits/balance` (free)     | 1 credit per page of ~20 tweets    |
-| twitterapi.io (`twitterapi`) | `GET /twitter/tweet/advanced_search` (`query`, `queryType=Latest`, `cursor`)  | `x-api-key` header      | `GET /oapi/my/info`                  | ~$0.15 per 1,000 tweets            |
-| SocialData (`socialdata`)    | `GET /twitter/search` (`query`, `type=Latest`, `cursor`)                      | `Authorization: Bearer` | a search that matches nothing (free) | $0.20 per 1,000; empty/failed free |
-| TwexAPI (`twexapi`)          | `POST /twitter/advanced_search/page` (`searchTerms`, `sortBy`, `next_cursor`) | `Authorization: Bearer` | `GET /balance`                       | ~$0.20 per 1,000; failed free      |
+| Service (`service`)         | Search endpoint                                                               | Auth                    | Key check                        | Price (their docs)              |
+| --------------------------- | ----------------------------------------------------------------------------- | ----------------------- | -------------------------------- | ------------------------------- |
+| SocialCrawl (`socialcrawl`) | `GET /v1/twitter/search/tweets` (`query`, `sort=latest`, `since`, `cursor`)   | `x-api-key` header      | `GET /v1/credits/balance` (free) | 1 credit per page of ~20 tweets |
+| TwexAPI (`twexapi`)         | `POST /twitter/advanced_search/page` (`searchTerms`, `sortBy`, `next_cursor`) | `Authorization: Bearer` | `GET /balance`                   | ~$0.20 per 1,000; failed free   |
 
 - Layout: `adapters/x/provider.ts` (the provider: service choice, retries, paging, error messages),
   `shared.ts` (query building, dates, tweet → post), and one file per service implementing
   `XSearchService` (`service.ts`): its auth header, a Zod schema for its tweet format, one search
   page, a cheap key check and the meaning of its HTTP statuses. Adding a service is one more such file
   plus an entry in `X_SEARCH_SERVICES` and `X_SERVICE_IDS`.
-- All four accept X's search syntax (SocialCrawl receives `since_time:` as its `since` parameter). Keywords become one `(term OR term …)` query (multi-word
+- Both accept X's search syntax (SocialCrawl receives `since_time:` as its `since` parameter). Keywords become one `(term OR term …)` query (multi-word
   keywords as exact phrases, query syntax stripped from user input), plus `-excluded` terms and
   `since_time:<unix>` for incremental sync, split into several queries if longer than 512 characters.
   Up to 5 pages of ~20 tweets per query and run. Tweet ids are the same on every service, so switching
   services does not duplicate leads.
-- Retweets are skipped. `t.co` links are expanded where the service maps them (twitterapi.io,
-  SocialData); TwexAPI only lists expanded URLs, which are kept in `metadata.links`. Each post records
-  the service in `metadata.via`, shown as "X (Twitter) via SocialData".
-- 429 and 5xx answers (twitterapi.io's frequent 503, SocialData's "Failed to fetch data from
-  Twitter" 500, TwexAPI's 429) are retried up to 4 times, 5.5 s (twitterapi.io) or 3 s apart or
-  after `Retry-After`; then the run fails as retryable and the queue retries it. Bad keys, missing
+- Retweets are skipped. TwexAPI lists expanded URLs without their `t.co` links; they are kept in
+  `metadata.links`. Each post records the service in `metadata.via`, shown as "X (Twitter) via
+  TwexAPI".
+- 429 and 5xx answers are retried up to 4 times, 2 s (SocialCrawl) or 3 s (TwexAPI) apart or after
+  `Retry-After`; then the run fails as retryable and the queue retries it. Bad keys, missing
   credits and rejected queries fail at once with a message naming the service.
-- Server keys: `SOCIALCRAWL_API_TOKEN` by default. `TWITTER_API_PROVIDER` picks a standalone
-  service instead (`TWITTER_API_KEY` for twitterapi.io, `SOCIALDATA_API_KEY`, `TWEX_API_KEY`);
-  without a SocialCrawl key, the first of those that is set.
+- Server keys: `SOCIALCRAWL_API_TOKEN` by default; `TWEX_API_KEY` when
+  `TWITTER_API_PROVIDER=twexapi` or when no SocialCrawl key is set.
   `createServerProviderCredentials(env)` offers it to every workspace without its own key.
   `createBuiltinProviderRegistry({ enableMock })` returns the registry the worker uses.
 

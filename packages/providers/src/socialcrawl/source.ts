@@ -12,6 +12,7 @@ import {
   checkSocialCrawlKey,
   SOCIALCRAWL_ACCOUNT_ID,
   SOCIALCRAWL_API_BASE,
+  SOCIALCRAWL_KEY_STEP,
   SOCIALCRAWL_NAME,
   socialCrawlHttp,
   unexpectedSocialCrawlResponse,
@@ -148,10 +149,7 @@ export function createSocialCrawlSourceProvider(
         },
       ],
       configFields: [],
-      setupInstructions: [
-        "Uses your SocialCrawl key (saved once under SocialCrawl above, or SOCIALCRAWL_API_TOKEN on the server).",
-        source.cost,
-      ],
+      setupInstructions: [SOCIALCRAWL_KEY_STEP, source.cost],
       notes: [
         ...source.notes,
         "Searched through SocialCrawl, a third-party service; it may change without notice.",

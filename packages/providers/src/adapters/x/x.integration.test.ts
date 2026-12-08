@@ -3,15 +3,12 @@ import { createXProvider } from "./provider";
 import type { XServiceId } from "./service";
 
 /**
- * Calls the real services with the keys in the root .env (SOCIALCRAWL_API_TOKEN, TWITTER_API_KEY
- * for twitterapi.io, SOCIALDATA_API_KEY, TWEX_API_KEY). Opt in with LEADGREP_LIVE_TESTS=1; each service is skipped
+ * Calls the real services with the keys in the root .env (SOCIALCRAWL_API_TOKEN, TWEX_API_KEY). Opt in with LEADGREP_LIVE_TESTS=1; each service is skipped
  * without its key. Costs well under a cent per service (one key check, one or two search pages).
  */
 const live = process.env.LEADGREP_LIVE_TESTS === "1";
 const keys: Record<XServiceId, string | undefined> = {
   socialcrawl: process.env.SOCIALCRAWL_API_TOKEN?.trim().replace(/^"|"$/g, "") || undefined,
-  twitterapi: process.env.TWITTER_API_KEY?.trim() || undefined,
-  socialdata: process.env.SOCIALDATA_API_KEY?.trim() || undefined,
   twexapi: process.env.TWEX_API_KEY?.trim() || undefined,
 };
 

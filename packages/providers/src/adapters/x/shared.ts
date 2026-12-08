@@ -4,7 +4,7 @@ import type { NormalizedPost } from "../../contracts/provider";
 
 export const X_PROVIDER_ID = "x";
 
-/** twitterapi.io rejects longer queries (HTTP 400); the other services share X's own limits. */
+/** X's own search rejects longer queries; the services pass them on as they are. */
 export const MAX_X_QUERY_LENGTH = 512;
 const MAX_KEYWORDS = 10;
 const MAX_CONTENT_LENGTH = 5_000;

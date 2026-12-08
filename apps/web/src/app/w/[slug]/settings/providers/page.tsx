@@ -10,7 +10,7 @@ import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Providers" };
 
-/** " (Service: SocialData)": the non-secret choices behind a key, by their labels. */
+/** " (Service: TwexAPI)": the non-secret choices behind a key, by their labels. */
 function describeChoices(
   fields: ProviderConfigField[],
   configuration: Record<string, unknown> | null,
@@ -21,6 +21,20 @@ function describeChoices(
     return label ? [`${field.label}: ${label}`] : [];
   });
   return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
+
+/**
+ * Whether the server's key for a provider is its shared account's key (e.g. SOCIALCRAWL_API_TOKEN
+ * for X), rather than a standalone service's.
+ */
+function serverUsesAccount(connection: {
+  account: string | null;
+  serverConfigured: boolean;
+  serverConfiguration: Record<string, unknown> | null;
+}): boolean {
+  if (!connection.account || !connection.serverConfigured) return false;
+  const service = connection.serverConfiguration?.service;
+  return service === undefined || service === connection.account;
 }
 
 const STATUS_LABELS = {
@@ -128,7 +142,9 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
                       ? STATUS_LABELS[provider.connection.status]
                       : "Connected"}
                   </Badge>
-                ) : provider.connection.accountConnected && provider.connection.account ? (
+                ) : provider.connection.account &&
+                  (provider.connection.accountConnected ||
+                    serverUsesAccount(provider.connection)) ? (
                   <Badge variant="secondary">
                     Uses your {accountNames.get(provider.connection.account) ?? "shared"} key
                   </Badge>
@@ -154,24 +170,29 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
                 </p>
               ))}
               {provider.requiresCredentials &&
-              provider.connection.accountConnected &&
-              !provider.connection.connected ? (
+              provider.connection.connected &&
+              provider.connection.account ? (
                 <p>
-                  Searches with your{" "}
-                  {accountNames.get(provider.connection.account ?? "") ?? "shared"} key saved above.
-                  Save a key below only to use a different account for {provider.displayName}.
+                  This workspace has its own key saved for {provider.displayName}
+                  {describeChoices(
+                    provider.metadata.configFields,
+                    provider.connection.configuration,
+                  )}
+                  , used instead of your {accountNames.get(provider.connection.account) ?? "shared"}{" "}
+                  key. Remove it below to go back.
                 </p>
               ) : provider.requiresCredentials &&
                 provider.connection.serverConfigured &&
-                !provider.connection.connected ? (
+                !provider.connection.connected &&
+                !provider.connection.accountConnected &&
+                !serverUsesAccount(provider.connection) ? (
                 <p>
                   This installation has a key for {provider.displayName}
                   {describeChoices(
                     provider.metadata.configFields,
                     provider.connection.serverConfiguration,
                   )}
-                  , so monitors can use it now. Add this workspace&apos;s own key below to use a
-                  separate account instead.
+                  , so monitors can use it now.
                 </p>
               ) : null}
               {provider.connection.lastValidatedAt ? (
@@ -181,14 +202,46 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
                 </p>
               ) : null}
               {provider.requiresCredentials && canManage ? (
-                <ProviderCredentialsForm
-                  workspaceId={workspace.id}
-                  providerId={provider.id}
-                  connected={provider.connection.connected}
-                  credentialFields={provider.metadata.credentialFields}
-                  configFields={provider.metadata.configFields}
-                  configuration={provider.connection.configuration}
-                />
+                provider.connection.account ? (
+                  // Sources on a shared key: a key of their own is the exception, so it is tucked
+                  // away, and open when this workspace has saved one.
+                  <details
+                    className="rounded-md border px-3 py-2"
+                    open={provider.connection.connected}
+                  >
+                    <summary className="cursor-pointer font-medium">
+                      {provider.metadata.standaloneSetup
+                        ? "Use a standalone service instead"
+                        : `Use a different ${accountNames.get(provider.connection.account) ?? ""} key`}
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      {provider.metadata.standaloneSetup ? (
+                        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                          {provider.metadata.standaloneSetup.map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <ProviderCredentialsForm
+                        workspaceId={workspace.id}
+                        providerId={provider.id}
+                        connected={provider.connection.connected}
+                        credentialFields={provider.metadata.credentialFields}
+                        configFields={provider.metadata.configFields}
+                        configuration={provider.connection.configuration}
+                      />
+                    </div>
+                  </details>
+                ) : (
+                  <ProviderCredentialsForm
+                    workspaceId={workspace.id}
+                    providerId={provider.id}
+                    connected={provider.connection.connected}
+                    credentialFields={provider.metadata.credentialFields}
+                    configFields={provider.metadata.configFields}
+                    configuration={provider.connection.configuration}
+                  />
+                )
               ) : null}
               {provider.requiresCredentials && !canManage ? (
                 <p className="text-muted-foreground">

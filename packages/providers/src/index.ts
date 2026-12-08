@@ -1,8 +1,8 @@
 /**
  * @leadgrep/providers — source provider contracts, registry, errors and HTTP helpers.
  * Adapters: Hacker News (official API); through SocialCrawl's one key LinkedIn, X, Reddit, Threads,
- * Bluesky, Quora and Stack Overflow (X and Reddit also through twitterapi.io, SocialData, TwexAPI
- * or redditapis.com); and the labelled mock provider.
+ * Bluesky, Quora and Stack Overflow (X and Reddit also through the standalone TwexAPI and
+ * redditapis.com); and the labelled mock provider.
  */
 export type {
   LeadGrepProvider,

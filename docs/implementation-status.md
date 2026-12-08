@@ -705,7 +705,8 @@ hashnode.dev, indiehackers.com, producthunt.com, stackexchange.com, mastodon.soc
 Firecrawl, with configurable domains) is dropped. Forums and social sites are searched through
 SocialCrawl's own platform APIs instead, and SocialCrawl becomes the default paid service for the
 whole platform, so one key replaces a key per platform. Hacker News keeps its free official API.
-X and Reddit keep twitterapi.io, SocialData, TwexAPI and redditapis.com as optional alternatives.
+X and Reddit keep TwexAPI and redditapis.com as optional standalone alternatives (twitterapi.io and
+SocialData were removed afterwards, see "Follow-up" below).
 
 ### Completed
 
@@ -768,10 +769,26 @@ SocialCrawl credits (new key, 100): probes 12, live tests 23, demo backfill 19; 
 
 - Quora's search is slow and sometimes times out upstream (refunded); retries handle it.
 - Stack Overflow had no CRM questions in the last 7 days; it suits developer-tool products best.
-- In the demo workspace X keeps its saved TwexAPI key (a workspace's own key comes first), so X
-  through SocialCrawl was validated by the live tests.
+- The demo workspace's saved X key was removed by the user; X now runs on SocialCrawl there too.
 - The "Open web: CRM questions in communities" demo monitor and all 30 Firecrawl leads in the demo
   workspace were deleted at the user's request.
+
+### Follow-up: SocialCrawl first everywhere, one standalone service each (2026-12-08)
+
+- **Server precedence.** With `SOCIALCRAWL_API_TOKEN` set, X and Reddit use SocialCrawl even when
+  `TWEX_API_KEY` or `REDDIT_API_KEY` is set. A standalone key is used when `TWITTER_API_PROVIDER` /
+  `REDDIT_API_PROVIDER` (new) picks it, or when there is no SocialCrawl key.
+- **twitterapi.io and SocialData removed** (user decision): their service files, tests,
+  `TWITTER_API_KEY` and `SOCIALDATA_API_KEY` are gone; `TWITTER_API_PROVIDER` accepts `socialcrawl`
+  or `twexapi`. Keys still saved for them fail with "… is no longer supported for X" instead of being
+  sent elsewhere. X credentials without a service now mean SocialCrawl.
+- **Providers page.** Cards of sources on the SocialCrawl key show only that and their cost. The
+  standalone service (TwexAPI for X, redditapis.com for Reddit) and its key form sit in a collapsed
+  "Use a standalone service instead" section (LinkedIn and the other sources: "Use a different
+  SocialCrawl key"), open when the workspace has saved its own key. Providers describe it in the new
+  optional `metadata.standaloneSetup`.
+- Validation: format; build, typecheck, lint and test; integration for web, database and worker.
+  No live calls, no credits used.
 
 ## Next step
 

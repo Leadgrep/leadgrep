@@ -895,11 +895,11 @@ describe("provider credentials", () => {
       expect(await resolver.resolve(workspaceId, "hackernews")).toBeUndefined();
       await service.connect(workspaceId, "x", {
         apiKey: "tw-key",
-        configuration: { service: "twitterapi" },
+        configuration: { service: "twexapi" },
       });
       expect(await resolver.resolve(workspaceId, "x")).toMatchObject({
         apiKey: "tw-key",
-        configuration: { service: "twitterapi" },
+        configuration: { service: "twexapi" },
       });
     });
   });

@@ -105,7 +105,7 @@ export function providerName(container: ServerContainer, providerId: string): st
 }
 
 /**
- * Where a lead came from: "X (Twitter) via SocialData" when the provider recorded the service it
+ * Where a lead came from: "X (Twitter) via TwexAPI" when the provider recorded the service it
  * searched through (`metadata.via`), else the provider's name.
  */
 export function leadSource(

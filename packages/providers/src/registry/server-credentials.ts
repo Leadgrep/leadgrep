@@ -6,11 +6,9 @@ import { SOCIALCRAWL_ACCOUNT_ID } from "../socialcrawl/client";
 
 /** Deployment-wide provider settings, as in `.env` (a subset of `@leadgrep/env`'s schema). */
 export interface ProviderEnvironment {
-  /** Which service X uses; when unset, SocialCrawl if its key is set, else the first X-only key. */
+  /** Which service X uses; when unset, SocialCrawl if its key is set, else TwexAPI. */
   TWITTER_API_PROVIDER?: XServiceId;
-  /** twitterapi.io key. */
-  TWITTER_API_KEY?: string;
-  SOCIALDATA_API_KEY?: string;
+  /** TwexAPI key (standalone alternative to SocialCrawl for X). */
   TWEX_API_KEY?: string;
   /** Which service Reddit uses; when unset, SocialCrawl if its key is set, else redditapis.com. */
   REDDIT_API_PROVIDER?: RedditServiceId;
@@ -22,16 +20,13 @@ export interface ProviderEnvironment {
 
 /**
  * The X search service and key the server's environment selects, if any: the service
- * `TWITTER_API_PROVIDER` names, else SocialCrawl (the default), else the first X-only key
- * (twitterapi.io, SocialData, TwexAPI), kept as standalone alternatives.
+ * `TWITTER_API_PROVIDER` names, else SocialCrawl (the default), else TwexAPI.
  */
 export function serverXService(
   env: ProviderEnvironment,
 ): { service: XServiceId; apiKey: string } | undefined {
   const keys: Record<XServiceId, string | undefined> = {
     socialcrawl: env.SOCIALCRAWL_API_TOKEN?.trim(),
-    twitterapi: env.TWITTER_API_KEY?.trim(),
-    socialdata: env.SOCIALDATA_API_KEY?.trim(),
     twexapi: env.TWEX_API_KEY?.trim(),
   };
   const service = env.TWITTER_API_PROVIDER ?? X_SERVICE_IDS.find((id) => keys[id]);

@@ -791,14 +791,14 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
       ]);
 
       // A key in the server's environment is reported, never returned.
-      const serverKey = "twitterapi-server-SECRET-key";
+      const serverKey = "twexapi-server-SECRET-key";
       const redditServerKey = "redditapis-server-SECRET-key";
       const linkedInServerKey = "socialcrawl-server-SECRET-key";
       setContainerForTesting(
         createServerContainer({
           ...containerOptions,
           providerEnv: {
-            TWITTER_API_KEY: serverKey,
+            TWEX_API_KEY: serverKey,
             REDDIT_API_KEY: redditServerKey,
             SOCIALCRAWL_API_TOKEN: linkedInServerKey,
           },

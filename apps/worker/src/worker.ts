@@ -65,8 +65,6 @@ export interface StartWorkerOptions {
       Pick<
         WorkerEnv,
         | "TWITTER_API_PROVIDER"
-        | "TWITTER_API_KEY"
-        | "SOCIALDATA_API_KEY"
         | "TWEX_API_KEY"
         | "REDDIT_API_PROVIDER"
         | "REDDIT_API_KEY"

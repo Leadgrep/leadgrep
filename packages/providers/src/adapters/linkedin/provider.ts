@@ -13,7 +13,7 @@ import {
   type LinkedInSearchService,
   type LinkedInServiceId,
 } from "./service";
-import { SOCIALCRAWL_ACCOUNT_ID } from "../../socialcrawl/client";
+import { SOCIALCRAWL_ACCOUNT_ID, SOCIALCRAWL_KEY_STEP } from "../../socialcrawl/client";
 import { socialCrawlService } from "./socialcrawl";
 
 const PROVIDER_ID = "linkedin";
@@ -155,34 +155,22 @@ export function createLinkedInProvider(options: LinkedInProviderOptions = {}): L
     requiresCredentials: true,
     credentialAccount: SOCIALCRAWL_ACCOUNT_ID,
     metadata: {
-      description:
-        "Public LinkedIn posts, searched through a third-party API (LinkedIn offers no public search API).",
+      description: "Public LinkedIn posts that match your keywords.",
       availability: "experimental",
       homepageUrl: "https://www.linkedin.com",
       docsUrl: "https://github.com/Leadgrep/leadgrep/blob/main/packages/providers/README.md",
       credentialFields: [
         {
           key: "apiKey",
-          label: "API key",
-          description: "The key for the service chosen above.",
+          label: "SocialCrawl API key",
+          description: "Only needed to use a different SocialCrawl key for LinkedIn.",
         },
       ],
-      configFields: [
-        {
-          key: "service",
-          label: "Service",
-          required: true,
-          description: "Which LinkedIn API to use.",
-          defaultValue: DEFAULT_LINKEDIN_SERVICE,
-          options: Object.values(services).map((service) => ({
-            value: service.id,
-            label: service.name,
-          })),
-        },
-      ],
+      // SocialCrawl is the only LinkedIn service, so there is nothing to choose.
+      configFields: [],
       setupInstructions: [
-        ...Object.values(services).map((service) => service.setup),
-        "Uses your SocialCrawl key (saved once under SocialCrawl above, or SOCIALCRAWL_API_TOKEN on the server).",
+        SOCIALCRAWL_KEY_STEP,
+        "5 SocialCrawl credits per page of about 10 posts (LinkedIn offers no public search API).",
       ],
       notes: [
         "Searches public posts (not comments), up to 5 keywords and 2 pages (about 20 newest posts) each per run.",

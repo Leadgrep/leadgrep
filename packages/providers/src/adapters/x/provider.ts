@@ -7,24 +7,23 @@ import { isProviderError, providerErrors } from "../../errors/provider-errors";
 import { createServiceHttp, defaultSleep } from "../../http/service-http";
 import { isXServiceId, type XHttp, type XSearchService, type XServiceId } from "./service";
 import { buildXQueries, tweetToPost, X_PROVIDER_ID } from "./shared";
-import { SOCIALCRAWL_ACCOUNT_ID } from "../../socialcrawl/client";
+import { SOCIALCRAWL_ACCOUNT_ID, SOCIALCRAWL_KEY_STEP } from "../../socialcrawl/client";
 import { socialCrawlXService } from "./socialcrawl";
-import { socialDataService } from "./socialdata";
 import { twexApiService } from "./twexapi";
-import { twitterApiService } from "./twitterapi";
 
-/** Every supported service, in the order shown to users. */
+/** Every supported service: SocialCrawl (the default) and TwexAPI as a standalone alternative. */
 export const X_SEARCH_SERVICES: Record<XServiceId, XSearchService> = {
   socialcrawl: socialCrawlXService,
-  twitterapi: twitterApiService,
-  socialdata: socialDataService,
   twexapi: twexApiService,
 };
 
-/** The service new keys are for: SocialCrawl, whose one key searches every paid source. */
+/** Used when credentials name no service: SocialCrawl, whose one key searches every paid source. */
 export const DEFAULT_X_SERVICE: XServiceId = "socialcrawl";
-/** Credentials saved before the service choice existed were twitterapi.io keys. */
-const LEGACY_X_SERVICE: XServiceId = "twitterapi";
+/** Services LeadGrep used to offer; keys saved for them must be replaced. */
+const RETIRED_X_SERVICES: Record<string, string> = {
+  twitterapi: "twitterapi.io",
+  socialdata: "SocialData",
+};
 
 /** Up to ~20 tweets per page; 5 pages (~100 tweets, a few cents at most) per query and run. */
 const MAX_PAGES_PER_QUERY = 5;
@@ -42,7 +41,7 @@ export interface XProviderOptions {
 }
 
 /**
- * X (Twitter) through a third-party search service the user chooses: twitterapi.io, SocialData or
+ * X (Twitter) through a third-party search service: SocialCrawl (default) or
  * TwexAPI (`configuration.service`, next to the key). Keywords become `OR` queries with exclusions
  * and `since_time` for incremental sync; results are paged up to a fixed cap, de-duplicated by
  * tweet id (the same across services) and returned newest first. Retweets are skipped.
@@ -56,7 +55,14 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
     if (!apiKey) {
       throw providerErrors.notConfigured(X_PROVIDER_ID, "Add an API key to search X");
     }
-    const chosen = credentials?.configuration?.service ?? LEGACY_X_SERVICE;
+    const chosen = credentials?.configuration?.service ?? DEFAULT_X_SERVICE;
+    const retired = typeof chosen === "string" ? RETIRED_X_SERVICES[chosen] : undefined;
+    if (retired) {
+      throw providerErrors.invalidRequest(
+        X_PROVIDER_ID,
+        `${retired} is no longer supported for X. Remove its key under Providers to use SocialCrawl, or save a TwexAPI key.`,
+      );
+    }
     if (!isXServiceId(chosen)) {
       throw providerErrors.invalidRequest(
         X_PROVIDER_ID,
@@ -88,15 +94,14 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
     requiresCredentials: true,
     credentialAccount: SOCIALCRAWL_ACCOUNT_ID,
     metadata: {
-      description:
-        "Public posts and replies on X, searched through a third-party service of your choice.",
+      description: "Public posts and replies on X that match your keywords.",
       availability: "experimental",
       docsUrl: "https://github.com/Leadgrep/leadgrep/blob/main/packages/providers/README.md",
       credentialFields: [
         {
           key: "apiKey",
           label: "API key",
-          description: "The key for the service chosen above.",
+          description: "The key for the service chosen above. Stored encrypted.",
         },
       ],
       configFields: [
@@ -104,22 +109,33 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
           key: "service",
           label: "Service",
           required: true,
-          description:
-            "Which X search API to use. Your SocialCrawl key works here without saving it again.",
-          defaultValue: DEFAULT_X_SERVICE,
-          options: Object.values(services).map((service) => ({
+          description: "Which service this key is for.",
+          // The section offers standalone services first; SocialCrawl here means a separate key.
+          defaultValue: "twexapi",
+          options: [
+            ...Object.values(services).filter((service) => service.id !== SOCIALCRAWL_ACCOUNT_ID),
+            ...Object.values(services).filter((service) => service.id === SOCIALCRAWL_ACCOUNT_ID),
+          ].map((service) => ({
             value: service.id,
-            label: service.name,
+            label:
+              service.id === SOCIALCRAWL_ACCOUNT_ID
+                ? `${service.name} (a different key)`
+                : service.name,
           })),
         },
       ],
       setupInstructions: [
-        ...Object.values(services).map((service) => service.setup),
-        "With a SocialCrawl key saved above, X works without a key of its own. To use another service, choose it, paste its key and save; or set its key on the server (see .env.example).",
+        SOCIALCRAWL_KEY_STEP,
+        "1 SocialCrawl credit per page of about 20 tweets; at most 5 pages per query and run.",
+      ],
+      standaloneSetup: [
+        ...Object.values(services)
+          .filter((service) => service.id !== SOCIALCRAWL_ACCOUNT_ID)
+          .map((service) => service.setup),
+        "Save its key here for this workspace, or set TWEX_API_KEY and TWITTER_API_PROVIDER=twexapi on the server.",
       ],
       notes: [
-        "These are paid third-party services, not the official X API. Each run reads at most 5 pages (about 100 tweets) per query.",
-        "Their APIs may change without notice.",
+        "Searched through a paid third-party service, not the official X API; it may change without notice.",
       ],
     },
 

@@ -12,6 +12,9 @@ export const SOCIALCRAWL_API_BASE = "https://www.socialcrawl.dev/v1";
 export const SOCIALCRAWL_ACCOUNT_ID = "socialcrawl";
 export const SOCIALCRAWL_NAME = "SocialCrawl";
 export const SOCIALCRAWL_HOMEPAGE = "https://www.socialcrawl.dev";
+/** The setup step every provider that uses the shared SocialCrawl key shows. */
+export const SOCIALCRAWL_KEY_STEP =
+  "Uses your SocialCrawl key: saved once under SocialCrawl above, or SOCIALCRAWL_API_TOKEN on the server.";
 /** SocialCrawl asks clients to wait a little before retrying 429 and 5xx answers. */
 export const SOCIALCRAWL_RETRY_DELAY_MS = 2_000;
 

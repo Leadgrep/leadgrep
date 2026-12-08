@@ -40,7 +40,7 @@ export function createSocialCrawlAccount(
       ],
       notes: [
         "Paid per call: most searches cost 1 credit, LinkedIn 5 per page, Quora 5 per keyword. Each source lists its cost below.",
-        "A source with its own key (e.g. X through twitterapi.io) uses that key instead.",
+        "A source with a standalone key saved (X through TwexAPI, Reddit through redditapis.com) uses that key instead.",
       ],
     },
     async validateCredentials(credentials) {

@@ -99,8 +99,8 @@ and an hourly stale-run cleanup. It processes the `monitor-scheduling` and `main
 It processes three queues: `monitor-scheduling` (tick + dispatch), `provider-search` (the discovery
 pipeline) and `maintenance`. Built-in providers: **Hacker News** (no key needed) and, with one
 **SocialCrawl** key (`SOCIALCRAWL_API_TOKEN`, or saved once under Providers), **LinkedIn**, **X**,
-**Reddit**, **Threads**, **Bluesky**, **Quora** and **Stack Overflow**. X can also use twitterapi.io,
-SocialData or TwexAPI, and Reddit redditapis.com, as standalone alternatives: SocialCrawl stays
+**Reddit**, **Threads**, **Bluesky**, **Quora** and **Stack Overflow**. X can also use TwexAPI and
+Reddit redditapis.com as standalone alternatives: SocialCrawl stays
 the default, and `TWITTER_API_PROVIDER` / `REDDIT_API_PROVIDER` pick another service.
 
 AI scoring uses `AI_PROVIDER` (`gemini` or `openai`) with `GEMINI_API_KEY` / `OPENAI_API_KEY` and an

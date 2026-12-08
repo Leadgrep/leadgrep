@@ -3,62 +3,35 @@ import { ProviderError } from "../../errors/provider-errors";
 import { createServerProviderCredentials, serverXService } from "../../registry/server-credentials";
 import { createXProvider } from "./provider";
 import { buildXQueries, parseXDate, toXTerm, tweetToPost } from "./shared";
-import { mapSocialDataTweet } from "./socialdata";
+import { mapSocialCrawlTweet } from "./socialcrawl";
 import { mapTwexTweet } from "./twexapi";
-import { mapTwitterApiTweet } from "./twitterapi";
 
 const KEY = "x-service-test-SECRET";
 const noSleep = vi.fn(async (_ms: number) => undefined);
 
-// Synthetic tweets in each service's documented/observed format. Same tweet in all three.
+// Synthetic tweets in each service's documented/observed format. Same tweet in both.
 const ID = "2129704173835018246";
 
-function twitterApiTweet(id = ID, overrides: Record<string, unknown> = {}) {
+function socialCrawlTweet(id = ID, overrides: Record<string, unknown> = {}) {
   return {
-    type: "tweet",
-    id,
-    text: "Looking for a simple CRM &amp; pipeline tool https://t.co/abc",
-    createdAt: "Sun Dec 06 22:26:57 +0000 2026",
-    lang: "en",
-    likeCount: 3,
-    retweetCount: 1,
-    replyCount: 2,
-    viewCount: 39,
-    isReply: false,
-    isRetweet: false,
-    isQuote: false,
-    inReplyToUsername: null,
-    conversationId: id,
-    author: { userName: "founder_a", name: "Founder A", followers: 46 },
-    entities: { urls: [{ url: "https://t.co/abc", expanded_url: "https://example.com/crm" }] },
-    quoted_tweet: null,
-    retweeted_tweet: null,
-    ...overrides,
-  };
-}
-
-function socialDataTweet(id = ID, overrides: Record<string, unknown> = {}) {
-  return {
-    tweet_created_at: "2026-12-06T22:26:57.000000Z",
-    id: Number(id), // lossy on purpose, like the real API: must be ignored
-    id_str: id,
-    conversation_id_str: id,
-    text: null,
-    full_text: "Looking for a simple CRM &amp; pipeline tool https://t.co/abc",
-    in_reply_to_status_id_str: null,
-    in_reply_to_screen_name: null,
-    is_quote_status: false,
-    quoted_status: null,
-    retweeted_status: null,
-    quote_count: 0,
-    reply_count: 2,
-    retweet_count: 1,
-    favorite_count: 3,
-    views_count: 39,
-    lang: "en",
-    user: { id_str: "1", screen_name: "founder_a", name: "Founder A", followers_count: 46 },
-    entities: { urls: [{ url: "https://t.co/abc", expanded_url: "https://example.com/crm" }] },
-    ...overrides,
+    post: {
+      id,
+      url: `https://x.com/founder_a/status/${id}`,
+      content: { text: "Looking for a simple CRM &amp; pipeline tool https://example.com/crm" },
+      author: { username: "founder_a", display_name: "Founder A", verified: false },
+      engagement: { views: 39, likes: 3, comments: 2, shares: 1, saves: null },
+      flags: { deleted: false },
+      published_at: "2026-12-06T22:26:57.000Z",
+      ext: {
+        author_followers: 46,
+        in_reply_to_id: null,
+        in_reply_to_username: null,
+        conversation_id: id,
+        content_language: "en",
+        quoted_post: null,
+      },
+      ...overrides,
+    },
   };
 }
 
@@ -140,14 +113,15 @@ describe("each service's tweet format", () => {
     links: ["https://example.com/crm"],
   };
 
-  it("maps twitterapi.io, SocialData and TwexAPI tweets to the same post", () => {
-    expect(tweetToPost(mapTwitterApiTweet(twitterApiTweet())!, "twitterapi.io")).toEqual({
+  it("maps SocialCrawl and TwexAPI tweets to the same post", () => {
+    expect(tweetToPost(mapSocialCrawlTweet(socialCrawlTweet())!, "SocialCrawl")).toEqual({
       ...expected,
-      metadata: { ...metadata, via: "twitterapi.io", conversationId: ID },
-    });
-    expect(tweetToPost(mapSocialDataTweet(socialDataTweet())!, "SocialData")).toEqual({
-      ...expected,
-      metadata: { ...metadata, via: "SocialData", conversationId: ID },
+      metadata: {
+        ...metadata,
+        links: undefined,
+        via: "SocialCrawl",
+        conversationId: ID,
+      },
     });
     // TwexAPI reports expanded URLs without the matching t.co link, so the text keeps t.co.
     expect(tweetToPost(mapTwexTweet(twexTweet())!, "TwexAPI")).toEqual({
@@ -158,29 +132,26 @@ describe("each service's tweet format", () => {
   });
 
   it("keeps tweets with missing optional fields", () => {
-    const sparse = mapSocialDataTweet({
-      id_str: "5",
-      full_text: "Need a CRM",
-      user: { screen_name: "a" },
-    });
-    expect(tweetToPost(sparse!, "SocialData")).toMatchObject({
-      externalId: "5",
-      content: "Need a CRM",
-    });
+    expect(
+      tweetToPost(
+        mapSocialCrawlTweet({ post: { id: "5", content: { text: "Need a CRM" } } })!,
+        "S",
+      ),
+    ).toMatchObject({ externalId: "5", content: "Need a CRM" });
     expect(mapTwexTweet({ tweet_id: "6", text: "Need a CRM" })).not.toBeNull();
-    expect(mapTwitterApiTweet({ id: "7", text: "Need a CRM" })).not.toBeNull();
   });
 
   it("marks replies and quotes, skips retweets and malformed ids", () => {
-    const reply = mapSocialDataTweet(
-      socialDataTweet(ID, {
-        in_reply_to_status_id_str: "1",
-        in_reply_to_screen_name: "someone",
-        is_quote_status: true,
-        quoted_status: { full_text: "Which CRM?" },
+    const reply = mapSocialCrawlTweet(
+      socialCrawlTweet(ID, {
+        ext: {
+          in_reply_to_id: "1",
+          in_reply_to_username: "someone",
+          quoted_post: { content: { text: "Which CRM?" } },
+        },
       }),
     )!;
-    expect(tweetToPost(reply, "SocialData")?.metadata).toMatchObject({
+    expect(tweetToPost(reply, "SocialCrawl")?.metadata).toMatchObject({
       type: "reply",
       inReplyTo: "someone",
       quotedText: "Which CRM?",
@@ -189,9 +160,12 @@ describe("each service's tweet format", () => {
       tweetToPost(mapTwexTweet(twexTweet(ID, { retweeted_tweet: {} }))!, "TwexAPI"),
     ).toBeNull();
     expect(
-      tweetToPost(mapTwitterApiTweet(twitterApiTweet(ID, { isRetweet: true }))!, "t"),
+      tweetToPost(
+        mapSocialCrawlTweet(socialCrawlTweet(ID, { content: { text: "RT @a: crm" } }))!,
+        "S",
+      ),
     ).toBeNull();
-    expect(mapSocialDataTweet({ id: 123, full_text: "number id only" })).toBeNull();
+    expect(mapSocialCrawlTweet(socialCrawlTweet("not-a-number"))).toBeNull();
     const odd = tweetToPost(
       mapTwexTweet(twexTweet("4", { user: { id: "1", screen_name: "evil/../x", name: "E" } }))!,
       "TwexAPI",
@@ -202,22 +176,17 @@ describe("each service's tweet format", () => {
 });
 
 /** A fake fetch per service that answers like the real API (one page, then the end). */
-function serviceFetch(service: "twitterapi" | "socialdata" | "twexapi") {
+function serviceFetch(service: "socialcrawl" | "twexapi") {
   return vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
-    if (service === "twitterapi") {
-      const first = url.searchParams.get("cursor") === "";
-      return Response.json({
-        tweets: first ? [twitterApiTweet("1"), twitterApiTweet("2")] : [twitterApiTweet("3")],
-        has_next_page: first,
-        next_cursor: first ? "c2" : "",
-      });
-    }
-    if (service === "socialdata") {
+    if (service === "socialcrawl") {
       const first = !url.searchParams.has("cursor");
       return Response.json({
-        tweets: first ? [socialDataTweet("1"), socialDataTweet("2")] : [socialDataTweet("3")],
-        next_cursor: first ? "c2" : null,
+        success: true,
+        data: {
+          items: first ? [socialCrawlTweet("1"), socialCrawlTweet("2")] : [socialCrawlTweet("3")],
+        },
+        pagination: { next_cursor: first ? "c2" : null, has_more: first },
       });
     }
     const body = JSON.parse(String(init!.body)) as { next_cursor: string };
@@ -240,8 +209,7 @@ function serviceFetch(service: "twitterapi" | "socialdata" | "twexapi") {
 
 describe("X provider", () => {
   it.each([
-    ["twitterapi", "https://api.twitterapi.io/twitter/tweet/advanced_search", "x-api-key", KEY],
-    ["socialdata", "https://api.socialdata.tools/twitter/search", "authorization", `Bearer ${KEY}`],
+    ["socialcrawl", "https://www.socialcrawl.dev/v1/twitter/search/tweets", "x-api-key", KEY],
     [
       "twexapi",
       "https://api.twexapi.io/twitter/advanced_search/page",
@@ -260,7 +228,7 @@ describe("X provider", () => {
       });
       expect(result.posts.map((post) => post.externalId).sort()).toEqual(["1", "2", "3"]);
       expect(result.posts[0]?.metadata?.via).toBe(
-        provider.metadata.configFields[0]!.options!.find((o) => o.value === service)!.label,
+        service === "twexapi" ? "TwexAPI" : "SocialCrawl",
       );
 
       const [url, init] = fetchMock.mock.calls[0]!;
@@ -268,24 +236,36 @@ describe("X provider", () => {
       expect(`${first.origin}${first.pathname}`).toBe(endpoint);
       expect(new Headers(init!.headers).get(header)).toBe(headerValue);
       expect(String(url)).not.toContain(KEY);
-      const query =
-        service === "twexapi"
-          ? (JSON.parse(String(init!.body)) as { searchTerms: string[] }).searchTerms[0]
-          : (first.searchParams.get("query") ?? "");
-      expect(query).toBe('"simple crm" since_time:1796083200');
-      // twitterapi.io and SocialData say when there is no next page; TwexAPI may not, so its empty
-      // third page ends paging.
+      if (service === "twexapi") {
+        expect((JSON.parse(String(init!.body)) as { searchTerms: string[] }).searchTerms[0]).toBe(
+          '"simple crm" since_time:1796083200',
+        );
+      } else {
+        // SocialCrawl takes the time limit as its own parameter.
+        expect(first.searchParams.get("query")).toBe('"simple crm"');
+        expect(first.searchParams.get("since")).toBe("2026-12-01T00:00:00.000Z");
+      }
+      // SocialCrawl says when there is no next page; TwexAPI may not, so its empty third page ends
+      // paging.
       expect(fetchMock).toHaveBeenCalledTimes(service === "twexapi" ? 3 : 2);
     },
   );
 
-  it("uses twitterapi.io for keys saved before the service choice existed", async () => {
-    const fetchMock = serviceFetch("twitterapi");
+  it("uses SocialCrawl when no service is named, and explains retired services", async () => {
+    const fetchMock = serviceFetch("socialcrawl");
     await createXProvider({ fetch: fetchMock, sleep: noSleep }).searchPosts({
       keywords: ["crm"],
       credentials: { apiKey: KEY },
     });
-    expect(String(fetchMock.mock.calls[0]![0])).toContain("api.twitterapi.io");
+    expect(String(fetchMock.mock.calls[0]![0])).toContain("www.socialcrawl.dev");
+    for (const service of ["twitterapi", "socialdata"]) {
+      await expect(
+        createXProvider({ fetch: vi.fn(), sleep: noSleep }).searchPosts({
+          keywords: ["crm"],
+          credentials: { apiKey: KEY, configuration: { service } },
+        }),
+      ).rejects.toMatchObject({ kind: "invalid_request", message: /no longer supported/ });
+    }
   });
 
   it("rejects an unknown service and a missing key or keyword", async () => {
@@ -307,11 +287,15 @@ describe("X provider", () => {
   it("stops at the page cap", async () => {
     let n = 0;
     const fetchMock = vi.fn<typeof fetch>(async () =>
-      Response.json({ tweets: [socialDataTweet(String(++n))], next_cursor: "more" }),
+      Response.json({
+        success: true,
+        data: { items: [socialCrawlTweet(String(++n))] },
+        pagination: { next_cursor: "more", has_more: true },
+      }),
     );
     const result = await createXProvider({ fetch: fetchMock, sleep: noSleep }).searchPosts({
       keywords: ["crm"],
-      credentials: { apiKey: KEY, configuration: { service: "socialdata" } },
+      credentials: { apiKey: KEY, configuration: { service: "socialcrawl" } },
     });
     expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(result.posts).toHaveLength(5);
@@ -320,17 +304,20 @@ describe("X provider", () => {
   it("retries 429 and 5xx a few times, spaced by the service's delay", async () => {
     const sleep = vi.fn(async (_ms: number) => undefined);
     const responses = [
-      Response.json(
-        { status: "error", message: "Failed to fetch data from Twitter" },
-        { status: 500 },
-      ),
+      Response.json({ success: false, error: { type: "UPSTREAM_ERROR" } }, { status: 500 }),
       Response.json({ code: 429, msg: "Request failed", data: [] }, { status: 429 }),
-      Response.json({ tweets: [socialDataTweet("7")], next_cursor: null }),
+      Response.json({
+        code: 200,
+        msg: "success",
+        data: [twexTweet("7")],
+        has_next_page: false,
+        next_cursor: "",
+      }),
     ];
     const fetchMock = vi.fn<typeof fetch>(async () => responses.shift()!);
     const result = await createXProvider({ fetch: fetchMock, sleep }).searchPosts({
       keywords: ["crm"],
-      credentials: { apiKey: KEY, configuration: { service: "socialdata" } },
+      credentials: { apiKey: KEY, configuration: { service: "twexapi" } },
     });
     expect(result.posts).toHaveLength(1);
     expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([3_000, 3_000]);
@@ -344,11 +331,8 @@ describe("X provider", () => {
   });
 
   it.each([
-    ["twitterapi", 401, "authentication", /twitterapi\.io rejected the API key/],
-    ["twitterapi", 402, "invalid_request", /out of credits/],
-    ["socialdata", 401, "authentication", /SocialData rejected the API key/],
-    ["socialdata", 402, "invalid_request", /balance is too low/],
-    ["socialdata", 422, "invalid_request", /search query/],
+    ["socialcrawl", 401, "authentication", /SocialCrawl rejected the API key/],
+    ["socialcrawl", 402, "invalid_request", /balance is too low/],
     ["twexapi", 401, "authentication", /TwexAPI rejected the API key/],
     ["twexapi", 403, "invalid_request", /out of credits or restricted/],
   ] as const)("explains %s HTTP %i without retrying", async (service, status, kind, message) => {
@@ -364,12 +348,7 @@ describe("X provider", () => {
   });
 
   it.each([
-    ["twitterapi", "https://api.twitterapi.io/oapi/my/info", { recharge_credits: 0 }],
-    [
-      "socialdata",
-      "https://api.socialdata.tools/twitter/search",
-      { tweets: [], next_cursor: null },
-    ],
+    ["socialcrawl", "https://www.socialcrawl.dev/v1/credits/balance", { success: true }],
     ["twexapi", "https://api.twexapi.io/balance", { code: 200, msg: "success", data: 20000 }],
   ] as const)("checks a %s key cheaply", async (service, endpoint, body) => {
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json(body));
@@ -379,11 +358,6 @@ describe("X provider", () => {
     );
     const url = new URL(String(fetchMock.mock.calls[0]![0]));
     expect(`${url.origin}${url.pathname}`).toBe(endpoint);
-    if (service === "socialdata") {
-      // A search that cannot match anything: SocialData does not charge empty results.
-      const since = Number(/since_time:(\d+)/.exec(url.searchParams.get("query") ?? "")?.[1]);
-      expect(since * 1000).toBeGreaterThan(Date.now());
-    }
 
     const rejecting = createXProvider({
       fetch: vi.fn<typeof fetch>(async () => new Response("{}", { status: 401 })),
@@ -394,36 +368,37 @@ describe("X provider", () => {
     ).toMatchObject({ valid: false });
   });
 
-  it("offers the services as a choice in its settings", () => {
-    const field = createXProvider().metadata.configFields[0]!;
-    expect(field).toMatchObject({ key: "service", defaultValue: "socialcrawl" });
-    expect(field.options?.map((option) => option.label)).toEqual([
-      "SocialCrawl",
-      "twitterapi.io",
-      "SocialData",
-      "TwexAPI",
+  it("offers TwexAPI as the standalone service, SocialCrawl as a different key", () => {
+    const { configFields, setupInstructions, standaloneSetup } = createXProvider().metadata;
+    expect(configFields[0]).toMatchObject({ key: "service", defaultValue: "twexapi" });
+    expect(configFields[0]!.options).toEqual([
+      { value: "twexapi", label: "TwexAPI" },
+      { value: "socialcrawl", label: "SocialCrawl (a different key)" },
     ]);
+    expect(setupInstructions.join(" ")).toMatch(/SocialCrawl key/);
+    expect(standaloneSetup?.join(" ")).toMatch(/TwexAPI/);
   });
 });
 
 describe("server X credentials", () => {
-  it("uses TWITTER_API_PROVIDER, else the first service with a key", () => {
-    expect(serverXService({ SOCIALDATA_API_KEY: "sd", TWEX_API_KEY: "tw" })).toEqual({
-      service: "socialdata",
-      apiKey: "sd",
+  it("uses TWITTER_API_PROVIDER, else SocialCrawl, else TwexAPI", () => {
+    expect(serverXService({ SOCIALCRAWL_API_TOKEN: "sc", TWEX_API_KEY: "tw" })).toEqual({
+      service: "socialcrawl",
+      apiKey: "sc",
     });
     expect(
       serverXService({
         TWITTER_API_PROVIDER: "twexapi",
-        TWITTER_API_KEY: "ta",
+        SOCIALCRAWL_API_TOKEN: "sc",
         TWEX_API_KEY: "tw",
       }),
     ).toEqual({ service: "twexapi", apiKey: "tw" });
+    expect(serverXService({ TWEX_API_KEY: "tw" })).toEqual({ service: "twexapi", apiKey: "tw" });
     // The chosen service has no key: no server key (never another service's key).
     expect(
-      serverXService({ TWITTER_API_PROVIDER: "socialdata", TWITTER_API_KEY: "ta" }),
+      serverXService({ TWITTER_API_PROVIDER: "twexapi", SOCIALCRAWL_API_TOKEN: "sc" }),
     ).toBeUndefined();
-    expect(serverXService({ TWITTER_API_KEY: "  " })).toBeUndefined();
+    expect(serverXService({ TWEX_API_KEY: "  " })).toBeUndefined();
 
     const lookup = createServerProviderCredentials({ TWEX_API_KEY: "tw" });
     expect(lookup("x")).toEqual({ apiKey: "tw", configuration: { service: "twexapi" } });

@@ -483,13 +483,7 @@ describe("X and Reddit through SocialCrawl", () => {
     });
   });
 
-  it("keeps keys saved before the service choice on their original services", async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ tweets: [] }));
-    await createXProvider({ fetch: fetchMock, sleep: noSleep }).searchPosts({
-      keywords: ["crm"],
-      credentials: { apiKey: KEY },
-    });
-    expect(String(fetchMock.mock.calls[0]![0])).toMatch(/^https:\/\/api\.twitterapi\.io\//);
+  it("keeps Reddit keys saved before the service choice on redditapis.com", async () => {
     const redditFetch = vi.fn<typeof fetch>(async () => Response.json({ posts: [] }));
     await createRedditProvider({ fetch: redditFetch, sleep: noSleep }).searchPosts({
       keywords: ["crm"],
@@ -537,7 +531,7 @@ describe("one SocialCrawl key", () => {
 
     const mixed = createServerProviderCredentials({
       SOCIALCRAWL_API_TOKEN: "sc",
-      TWITTER_API_KEY: "tw",
+      TWEX_API_KEY: "tx",
       REDDIT_API_KEY: "rd",
     });
     // Standalone keys stay available but SocialCrawl is the default…
@@ -574,7 +568,7 @@ describe("one SocialCrawl key", () => {
     expect(
       serverXService({
         SOCIALCRAWL_API_TOKEN: "sc",
-        TWITTER_API_KEY: "tw",
+        TWEX_API_KEY: "tx",
         TWITTER_API_PROVIDER: "socialcrawl",
       }),
     ).toEqual({ service: "socialcrawl", apiKey: "sc" });

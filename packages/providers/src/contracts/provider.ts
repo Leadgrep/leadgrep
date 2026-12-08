@@ -49,6 +49,11 @@ export interface ProviderMetadata {
   configFields: ProviderConfigField[];
   /** Short setup steps, rendered as a list. */
   setupInstructions: string[];
+  /**
+   * For providers that use a shared account key (e.g. SocialCrawl): how to set up a standalone
+   * service instead, shown in a collapsed section next to the key form.
+   */
+  standaloneSetup?: string[];
   /** Important caveats (costs, terms of service, required third-party accounts). */
   notes?: string[];
 }

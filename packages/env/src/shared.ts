@@ -88,14 +88,12 @@ export const providerConfig = {
   ),
   /** redditapis.com key (standalone alternative to SocialCrawl for Reddit). */
   REDDIT_API_KEY: optionalString,
-  /** Which X service to use; unset: SocialCrawl when its key is set, else the first X-only key. */
+  /** Which X service to use; unset: SocialCrawl when its key is set, else TwexAPI. */
   TWITTER_API_PROVIDER: z.preprocess(
     blankToUndefined,
-    z.enum(["socialcrawl", "twitterapi", "socialdata", "twexapi"]).optional(),
+    z.enum(["socialcrawl", "twexapi"]).optional(),
   ),
-  /** twitterapi.io key. */
-  TWITTER_API_KEY: optionalString,
-  SOCIALDATA_API_KEY: optionalString,
+  /** TwexAPI key (standalone alternative to SocialCrawl for X). */
   TWEX_API_KEY: optionalString,
   /** SocialCrawl key: one key for LinkedIn, X, Reddit, Threads, Bluesky, Quora and Stack Overflow. */
   SOCIALCRAWL_API_TOKEN: optionalString,
