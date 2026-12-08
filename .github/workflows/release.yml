@@ -120,6 +120,8 @@ jobs:
       contents: read
       packages: write
     strategy:
+      # One image failing must not cancel the other's job (its log is needed to fix it).
+      fail-fast: false
       matrix:
         image: [web, worker]
     env:
@@ -154,18 +156,41 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Create the multi-platform image
         working-directory: ${{ runner.temp }}/digests
+        env:
+          # The step's own output, not the DOCKER_METADATA_OUTPUT_JSON environment variable.
+          METADATA: ${{ steps.meta.outputs.json }}
         run: |
-          args=()
-          while IFS= read -r tag; do args+=(--tag "$tag"); done < <(jq -r '.tags[]' <<<"$DOCKER_METADATA_OUTPUT_JSON")
-          while IFS= read -r annotation; do args+=(--annotation "$annotation"); done < <(jq -r '.annotations[]' <<<"$DOCKER_METADATA_OUTPUT_JSON")
+          set -euo pipefail
+          mapfile -t tags < <(jq -er '.tags[]' <<<"$METADATA")
+          mapfile -t annotations < <(jq -er '.annotations // [] | .[]' <<<"$METADATA")
+          # Without a tag, imagetools would push an untagged index and still succeed.
+          [ "${#tags[@]}" -gt 0 ] || { echo "No tags in the metadata output: $METADATA" >&2; exit 1; }
           sources=()
           for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
           [ "${#sources[@]}" -eq 2 ] || { echo "Expected 2 platform digests, found ${#sources[@]}" >&2; exit 1; }
+          args=()
+          for tag in "${tags[@]}"; do args+=(--tag "$tag"); done
+          for annotation in "${annotations[@]}"; do args+=(--annotation "$annotation"); done
+          echo "Tags: ${tags[*]}"
+          echo "Sources: ${sources[*]}"
           docker buildx imagetools create "${args[@]}" "${sources[@]}"
-      - name: Inspect
+      - name: Check every tag (amd64 and arm64)
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: docker buildx imagetools inspect "$IMAGE:$VERSION"
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            # The registry can take a moment to serve a tag it has just accepted.
+            for attempt in 1 2 3 4 5 6; do
+              if manifest="$(docker buildx imagetools inspect --raw "$tag")"; then break; fi
+              [ "$attempt" -lt 6 ] || { echo "$tag is not available" >&2; exit 1; }
+              sleep 10
+            done
+            platforms="$(jq -r '[.manifests[]?.platform | select(.os != "unknown") | .architecture] | sort | join(",")' <<<"$manifest")"
+            echo "$tag: $platforms"
+            [ "$platforms" = "amd64,arm64" ] || { echo "$tag should contain amd64 and arm64" >&2; exit 1; }
+          done <<<"$TAGS"
 
   release:
     name: GitHub release

@@ -1017,8 +1017,23 @@ pins the release version; the `@leadgrep/*` packages are versioned but not publi
 | Compose file alone in an empty folder (no clone): `config`, `up -d --wait`, all healthy                                                    | ✅     |
 | Backup and restore as documented: sign up → `pg_dump --clean --if-exists` → `down -v` → new instance (sign-in 401) → restore → sign-in 200 | ✅     |
 
-Not yet run: the release workflow itself (GitHub Actions on a tag) and the multi-platform images.
-These are checked with `v0.1.0-rc.1` (see "Next step").
+### First run: `v0.1.0-rc.1` failed at "Publish" (2026-12-08)
+
+- The tag first pointed to the commit before the release changes, so no Release workflow ran. It
+  was re-created on the release commit.
+- On the second run, verify, CI and all four platform builds passed. "Publish worker" then failed:
+  the multi-platform step succeeded, but the tag `0.1.0-rc.1` was not found right after it
+  ("Publish web" was cancelled with it).
+- The step log was not readable without a GitHub sign-in. The likely cause: the tags were read
+  from the `DOCKER_METADATA_OUTPUT_JSON` environment variable inside a process substitution, which
+  hides a failure. With no tag, `imagetools create` pushes an untagged index and still succeeds.
+- Fix:
+  - the step reads the metadata step's `json` output, fails when there is no tag, and prints the
+    tags and sources;
+  - a new step checks every tag (with retries) and that it holds amd64 and arm64;
+  - one image failing no longer cancels the other.
+- Next candidate: `v0.1.0-rc.2` on the fixed commit. Nothing was published for rc.1 (packages
+  private, no release).
 
 ## Next step
 
