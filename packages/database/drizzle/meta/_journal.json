@@ -29,6 +29,13 @@
       "when": 1796690365544,
       "tag": "0003_monitor_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796698586970,
+      "tag": "0004_drop_monitor_domains",
+      "breakpoints": true
     }
   ]
 }

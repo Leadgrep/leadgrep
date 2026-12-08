@@ -1,5 +1,6 @@
 import type {
   AIKeySource,
+  CredentialAccount,
   AIProviderId,
   AITokenUsage,
   Id,
@@ -15,6 +16,9 @@ import type {
 export interface ProviderLookup {
   find(providerId: ProviderId): SocialProvider | undefined;
   list(): SocialProvider[];
+  /** Shared accounts whose one key serves several providers (e.g. SocialCrawl). */
+  findAccount?(accountId: string): CredentialAccount | undefined;
+  listAccounts?(): CredentialAccount[];
 }
 
 /**

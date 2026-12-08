@@ -86,15 +86,14 @@ export const providerConfig = {
   /** Which X search service the server's key is for; unset: the first one with a key. */
   TWITTER_API_PROVIDER: z.preprocess(
     blankToUndefined,
-    z.enum(["twitterapi", "socialdata", "twexapi"]).optional(),
+    z.enum(["socialcrawl", "twitterapi", "socialdata", "twexapi"]).optional(),
   ),
   /** twitterapi.io key. */
   TWITTER_API_KEY: optionalString,
   SOCIALDATA_API_KEY: optionalString,
   TWEX_API_KEY: optionalString,
-  /** SocialCrawl key (LinkedIn search through a third-party API). */
+  /** SocialCrawl key: one key for LinkedIn, X, Reddit, Threads, Bluesky, Quora and Stack Overflow. */
   SOCIALCRAWL_API_TOKEN: optionalString,
-  FIRECRAWL_API_KEY: optionalString,
 };
 
 const SECRET_NAME = /(SECRET|PASSWORD|TOKEN|PRIVATE|API_KEY|ENCRYPTION|DATABASE_URL|REDIS_URL)/;

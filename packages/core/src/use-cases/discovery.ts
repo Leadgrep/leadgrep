@@ -256,7 +256,6 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
           keywords,
           booleanQuery: monitor.booleanQuery ?? undefined,
           excludedKeywords,
-          domains: monitor.domains,
           since,
           ...(backfillDays ? { mode: "backfill" as const } : {}),
           cursor: cursor?.cursor ?? undefined,

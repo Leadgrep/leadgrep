@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { ProviderCredentialsForm } from "@/components/settings/provider-credentials-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { listProviderSettings } from "@/server/providers";
+import { listAccountSettings, listProviderSettings } from "@/server/providers";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Providers" };
@@ -33,8 +33,12 @@ const STATUS_LABELS = {
 export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/settings/providers">) {
   const { slug } = await params;
   const { workspace, services, can } = await requireWorkspace(slug);
-  const providers = await listProviderSettings(services, workspace.id);
+  const [providers, accounts] = await Promise.all([
+    listProviderSettings(services, workspace.id),
+    listAccountSettings(services, workspace.id),
+  ]);
   const canManage = can("providers:manage");
+  const accountNames = new Map(accounts.map((account) => [account.id, account.displayName]));
 
   return (
     <>
@@ -43,6 +47,71 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
         description="Sources LeadGrep can search. Credentials are encrypted (AES-256-GCM) and never sent back to the browser."
       />
       <div className="space-y-6">
+        {accounts.map((account) => (
+          <Card key={account.id} className="border-primary/40">
+            <CardHeader>
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                {account.displayName}
+                <Badge variant="outline">one key for every paid source</Badge>
+                {account.connection.connected ? (
+                  <Badge
+                    variant={account.connection.status === "valid" ? "secondary" : "destructive"}
+                  >
+                    {account.connection.status
+                      ? STATUS_LABELS[account.connection.status]
+                      : "Connected"}
+                  </Badge>
+                ) : account.connection.serverConfigured ? (
+                  <Badge variant="secondary">Server key</Badge>
+                ) : (
+                  <Badge variant="outline">Not connected</Badge>
+                )}
+              </CardTitle>
+              <CardDescription>{account.metadata.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <p>
+                <span className="font-medium">Unlocks:</span> {account.providers.join(", ")}.
+              </p>
+              <ol className="list-decimal space-y-1 pl-5">
+                {account.metadata.setupInstructions.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              {account.metadata.notes?.map((note) => (
+                <p key={note} className="text-muted-foreground">
+                  {note}
+                </p>
+              ))}
+              {account.connection.serverConfigured && !account.connection.connected ? (
+                <p>
+                  This installation has a {account.displayName} key, so these sources work now. Add
+                  this workspace&apos;s own key below to use a separate account instead.
+                </p>
+              ) : null}
+              {account.connection.lastValidatedAt ? (
+                <p className="text-xs text-muted-foreground">
+                  Last tested{" "}
+                  <LocalTime value={account.connection.lastValidatedAt} mode="relative" />
+                </p>
+              ) : null}
+              {canManage ? (
+                <ProviderCredentialsForm
+                  workspaceId={workspace.id}
+                  providerId={account.id}
+                  connected={account.connection.connected}
+                  credentialFields={account.metadata.credentialFields}
+                  configFields={[]}
+                  configuration={account.connection.configuration}
+                />
+              ) : (
+                <p className="text-muted-foreground">
+                  Only owners and admins can manage provider credentials.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        ))}
         {providers.map((provider) => (
           <Card key={provider.id}>
             <CardHeader>
@@ -58,6 +127,10 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
                     {provider.connection.status
                       ? STATUS_LABELS[provider.connection.status]
                       : "Connected"}
+                  </Badge>
+                ) : provider.connection.accountConnected && provider.connection.account ? (
+                  <Badge variant="secondary">
+                    Uses your {accountNames.get(provider.connection.account) ?? "shared"} key
                   </Badge>
                 ) : provider.connection.serverConfigured ? (
                   <Badge variant="secondary">Server key</Badge>
@@ -81,8 +154,16 @@ export default async function ProvidersPage({ params }: PageProps<"/w/[slug]/set
                 </p>
               ))}
               {provider.requiresCredentials &&
-              provider.connection.serverConfigured &&
+              provider.connection.accountConnected &&
               !provider.connection.connected ? (
+                <p>
+                  Searches with your{" "}
+                  {accountNames.get(provider.connection.account ?? "") ?? "shared"} key saved above.
+                  Save a key below only to use a different account for {provider.displayName}.
+                </p>
+              ) : provider.requiresCredentials &&
+                provider.connection.serverConfigured &&
+                !provider.connection.connected ? (
                 <p>
                   This installation has a key for {provider.displayName}
                   {describeChoices(

@@ -3,7 +3,7 @@ import type { ServiceHttp } from "../../http/service-http";
 import type { XTweet } from "./shared";
 
 /** The third-party services LeadGrep can search X through. */
-export const X_SERVICE_IDS = ["twitterapi", "socialdata", "twexapi"] as const;
+export const X_SERVICE_IDS = ["socialcrawl", "twitterapi", "socialdata", "twexapi"] as const;
 export type XServiceId = (typeof X_SERVICE_IDS)[number];
 
 export function isXServiceId(value: unknown): value is XServiceId {

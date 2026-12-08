@@ -1,7 +1,8 @@
 /**
  * @leadgrep/providers — source provider contracts, registry, errors and HTTP helpers.
- * Adapters: Hacker News, LinkedIn (via SocialCrawl), Reddit (via redditapis.com), X (via twitterapi.io,
- * SocialData or TwexAPI), the open web (via Firecrawl) and the labelled mock provider.
+ * Adapters: Hacker News (official API); through SocialCrawl's one key LinkedIn, X, Reddit, Threads,
+ * Bluesky, Quora and Stack Overflow (X and Reddit also through twitterapi.io, SocialData, TwexAPI
+ * or redditapis.com); and the labelled mock provider.
  */
 export type {
   LeadGrepProvider,
@@ -84,42 +85,41 @@ export {
   type RedditTimeWindow,
 } from "./adapters/reddit/service";
 export {
-  createFirecrawlProvider,
-  decodeSeenPages,
-  encodeSeenPages,
-  FIRECRAWL_CONTENT_MODES,
-  FIRECRAWL_EXCLUDED_DOMAINS,
-  markdownToText,
-  pagePublishedAt,
-  toSearchDomains,
-  webPageToPost,
-  type FirecrawlContentMode,
-  type FirecrawlProviderOptions,
-} from "./adapters/firecrawl/provider";
+  checkSocialCrawlKey,
+  explainSocialCrawlStatus,
+  SOCIALCRAWL_ACCOUNT_ID,
+  SOCIALCRAWL_API_BASE,
+  socialCrawlHttp,
+  type SocialCrawlHttpOptions,
+} from "./socialcrawl/client";
 export {
-  explainFirecrawlStatus,
-  FIRECRAWL_API_BASE,
-  remainingCredits,
-  scrapePage,
-  searchWeb,
-  timeFilterFor,
-  toWebQuery,
-  type ScrapedPage,
-  type WebResult,
-} from "./adapters/firecrawl/api";
+  mapUnifiedPost,
+  parseUnifiedPage,
+  type UnifiedPage,
+  type UnifiedPost,
+} from "./socialcrawl/unified";
 export {
-  createRobotsChecker,
-  isAllowedByRobots,
-  parseRobots,
-  type RobotsVerdict,
-} from "./adapters/firecrawl/robots";
+  createSocialCrawlSourceProvider,
+  toPlainQuery,
+  type SocialCrawlSearchCall,
+  type SocialCrawlSource,
+  type SocialCrawlSourceOptions,
+} from "./socialcrawl/source";
+export { createSocialCrawlAccount, type LeadGrepCredentialAccount } from "./socialcrawl/account";
 export {
-  isOnDomain,
-  normalizeWebUrl,
-  pageKey,
-  resolveResultUrl,
-  siteOf,
-} from "./adapters/firecrawl/urls";
+  blueskyPostToPost,
+  blueskySource,
+  quoraQuestionToPost,
+  quoraSource,
+  quoraTimeFor,
+  SOCIALCRAWL_SOURCES,
+  stackOverflowQuestionToPost,
+  stackOverflowSource,
+  threadsPostToPost,
+  threadsSource,
+} from "./adapters/socialcrawl-sources";
+export { mapSocialCrawlTweet, socialCrawlXService } from "./adapters/x/socialcrawl";
+export { mapSocialCrawlRedditPost, socialCrawlRedditService } from "./adapters/reddit/socialcrawl";
 export {
   createServiceHttp,
   type ExplainStatus,

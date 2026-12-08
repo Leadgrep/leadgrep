@@ -9,7 +9,10 @@ export const BUILTIN_PROVIDER_IDS = [
   "reddit",
   "x",
   "linkedin",
-  "firecrawl",
+  "threads",
+  "bluesky",
+  "quora",
+  "stackoverflow",
   "mock",
 ] as const;
 export type BuiltinProviderId = (typeof BUILTIN_PROVIDER_IDS)[number];
@@ -55,11 +58,6 @@ export interface ProviderSearchRequest {
   /** Provider-agnostic boolean query, if the monitor defines one. */
   booleanQuery?: string;
   excludedKeywords?: string[];
-  /**
-   * Websites (bare hostnames, e.g. `indiehackers.com`) to limit an open-web search to. Providers
-   * that search one platform ignore it.
-   */
-  domains?: string[];
   /** Only return items published after this instant (incremental sync). */
   since?: Date;
   /**
@@ -93,6 +91,12 @@ export interface SocialProvider {
   readonly capabilities: ProviderCapabilities;
   /** Whether the provider needs user-supplied credentials before it can search. */
   readonly requiresCredentials: boolean;
+  /**
+   * A shared account whose one key also works for this provider (e.g. `socialcrawl`, which
+   * searches many platforms). When the workspace saved that account's key and none of its own for
+   * this provider, searches use the account's key, with `configuration.service` set to the account id.
+   */
+  readonly credentialAccount?: string;
   validateCredentials(credentials: ProviderCredentials): Promise<ProviderValidationResult>;
   searchPosts(request: ProviderSearchRequest): Promise<ProviderSearchResult>;
 }
@@ -115,11 +119,25 @@ export interface ProviderCredentialRecord {
   updatedAt: Date;
 }
 
+/**
+ * One key that unlocks several providers (e.g. SocialCrawl). Stored like a provider's credentials,
+ * under the account id.
+ */
+export interface CredentialAccount {
+  readonly id: string;
+  readonly displayName: string;
+  validateCredentials(credentials: ProviderCredentials): Promise<ProviderValidationResult>;
+}
+
 /** Browser-safe view of a provider connection — contains no secret material. */
 export interface ProviderConnectionSummary {
   provider: ProviderId;
   /** The workspace stored its own credentials. */
   connected: boolean;
+  /** The shared account this provider can use (e.g. `socialcrawl`), if any. */
+  account: string | null;
+  /** The workspace saved the shared account's key; used when not `connected`. */
+  accountConnected: boolean;
   /** The installation has credentials for this provider (environment); used when not `connected`. */
   serverConfigured: boolean;
   /** Non-secret settings of the installation's credentials (e.g. which X service), if any. */

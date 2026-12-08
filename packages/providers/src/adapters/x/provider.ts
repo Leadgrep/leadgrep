@@ -7,19 +7,24 @@ import { isProviderError, providerErrors } from "../../errors/provider-errors";
 import { createServiceHttp, defaultSleep } from "../../http/service-http";
 import { isXServiceId, type XHttp, type XSearchService, type XServiceId } from "./service";
 import { buildXQueries, tweetToPost, X_PROVIDER_ID } from "./shared";
+import { SOCIALCRAWL_ACCOUNT_ID } from "../../socialcrawl/client";
+import { socialCrawlXService } from "./socialcrawl";
 import { socialDataService } from "./socialdata";
 import { twexApiService } from "./twexapi";
 import { twitterApiService } from "./twitterapi";
 
 /** Every supported service, in the order shown to users. */
 export const X_SEARCH_SERVICES: Record<XServiceId, XSearchService> = {
+  socialcrawl: socialCrawlXService,
   twitterapi: twitterApiService,
   socialdata: socialDataService,
   twexapi: twexApiService,
 };
 
+/** The service new keys are for: SocialCrawl, whose one key searches every paid source. */
+export const DEFAULT_X_SERVICE: XServiceId = "socialcrawl";
 /** Credentials saved before the service choice existed were twitterapi.io keys. */
-export const DEFAULT_X_SERVICE: XServiceId = "twitterapi";
+const LEGACY_X_SERVICE: XServiceId = "twitterapi";
 
 /** Up to ~20 tweets per page; 5 pages (~100 tweets, a few cents at most) per query and run. */
 const MAX_PAGES_PER_QUERY = 5;
@@ -51,7 +56,7 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
     if (!apiKey) {
       throw providerErrors.notConfigured(X_PROVIDER_ID, "Add an API key to search X");
     }
-    const chosen = credentials?.configuration?.service ?? DEFAULT_X_SERVICE;
+    const chosen = credentials?.configuration?.service ?? LEGACY_X_SERVICE;
     if (!isXServiceId(chosen)) {
       throw providerErrors.invalidRequest(
         X_PROVIDER_ID,
@@ -81,6 +86,7 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
     displayName: "X (Twitter)",
     capabilities: { search: true, pagination: true, incrementalSync: true },
     requiresCredentials: true,
+    credentialAccount: SOCIALCRAWL_ACCOUNT_ID,
     metadata: {
       description:
         "Public posts and replies on X, searched through a third-party service of your choice.",
@@ -98,7 +104,8 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
           key: "service",
           label: "Service",
           required: true,
-          description: "Which X search API to use. Each needs its own account and key.",
+          description:
+            "Which X search API to use. Your SocialCrawl key works here without saving it again.",
           defaultValue: DEFAULT_X_SERVICE,
           options: Object.values(services).map((service) => ({
             value: service.id,
@@ -108,10 +115,10 @@ export function createXProvider(options: XProviderOptions = {}): LeadGrepProvide
       ],
       setupInstructions: [
         ...Object.values(services).map((service) => service.setup),
-        "Choose the service, paste its key and save; or set its key on the server for every workspace (see .env.example).",
+        "With a SocialCrawl key saved above, X works without a key of its own. To use another service, choose it, paste its key and save; or set its key on the server (see .env.example).",
       ],
       notes: [
-        "These are paid third-party services, not the official X API. Each run reads at most about 100 tweets per query.",
+        "These are paid third-party services, not the official X API. Each run reads at most 5 pages (about 100 tweets) per query.",
         "Their APIs may change without notice.",
       ],
     },

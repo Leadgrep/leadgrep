@@ -70,7 +70,6 @@ export interface StartWorkerOptions {
         | "TWEX_API_KEY"
         | "REDDIT_API_KEY"
         | "SOCIALCRAWL_API_TOKEN"
-        | "FIRECRAWL_API_KEY"
       >
     >;
   logger: Logger;
@@ -111,11 +110,13 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
   const repositories = createRepositories(database.db);
   const providers =
     options.providers ?? createBuiltinProviderRegistry({ enableMock: env.ENABLE_MOCK_PROVIDER });
-  // Workspace credentials first, then keys set for the whole installation in the environment.
+  // Workspace credentials first (the provider's own key, then a shared account key such as
+  // SocialCrawl's), then keys set for the whole installation in the environment.
   const credentials = createCredentialResolver({
     repositories,
     cipher,
     fallback: createServerProviderCredentials(env),
+    accountOf: (providerId) => providers.find(providerId)?.credentialAccount,
   });
   const aiFactory = options.aiFactory ?? createAIServiceFactory();
   const ai =

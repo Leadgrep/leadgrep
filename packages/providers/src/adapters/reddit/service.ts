@@ -2,9 +2,9 @@ import type { ExplainStatus, ServiceHttp } from "../../http/service-http";
 
 /**
  * Reddit's official API is not available to most new applications, so LeadGrep searches Reddit
- * through a third-party service. One is supported so far; more can be added the same way as X's.
+ * through a third-party service: SocialCrawl (the default) or redditapis.com.
  */
-export const REDDIT_SERVICE_IDS = ["redditapis"] as const;
+export const REDDIT_SERVICE_IDS = ["socialcrawl", "redditapis"] as const;
 export type RedditServiceId = (typeof REDDIT_SERVICE_IDS)[number];
 
 export function isRedditServiceId(value: unknown): value is RedditServiceId {

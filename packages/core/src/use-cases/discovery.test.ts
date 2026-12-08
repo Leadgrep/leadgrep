@@ -80,7 +80,6 @@ async function setup(
   monitorInput: {
     keywords?: string[];
     matchKeywords?: string[];
-    domains?: string[];
     booleanQuery?: string;
     excludedKeywords?: string[];
   } = {},
@@ -96,7 +95,6 @@ async function setup(
     name: "CRM",
     keywords: monitorInput.keywords ?? ["crm alternative"],
     matchKeywords: monitorInput.matchKeywords,
-    domains: monitorInput.domains,
     booleanQuery: monitorInput.booleanQuery,
     excludedKeywords: monitorInput.excludedKeywords ?? ["hiring"],
     platforms: ["hackernews"],
@@ -290,12 +288,6 @@ describe("discovery pipeline", () => {
     await service.runProviderSearch(job);
     expect(searchPosts.mock.calls[0]?.[0].keywords).toEqual(["recommend a crm"]);
     expect([...store.leads.values()].map((l) => l.externalId).sort()).toEqual(["1", "2"]);
-  });
-
-  it("passes the monitor's websites to the provider", async () => {
-    const { service, job } = await setup({ domains: ["indiehackers.com"] });
-    await service.runProviderSearch(job);
-    expect(searchPosts.mock.calls[0]?.[0].domains).toEqual(["indiehackers.com"]);
   });
 
   it("backfills a window once without moving the incremental cursor back", async () => {

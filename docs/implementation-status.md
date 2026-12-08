@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-08_
 
 ## Step 1: Repository & monorepo foundation (done)
 
@@ -628,7 +628,11 @@ for buyers of a product within a small credit budget.
   ends some relevance walks early. Most posts were vendors and consultants, as expected on
   LinkedIn; Gemini's scoring separated the few real buyers.
 
-## Spec Phase 4: the open web through Firecrawl (done)
+## Spec Phase 4: the open web through Firecrawl (removed 2026-12-08)
+
+> Replaced by the SocialCrawl sources below at the user's request: the Firecrawl code, the
+> `FIRECRAWL_API_KEY` variable and the monitor "Websites" field are gone (migration
+> `0004_drop_monitor_domains`). Kept here as history.
 
 Spec Phase 4 section E: web search, result normalization, selected URL scraping, page enrichment,
 configurable queries and domains, respecting access restrictions. This completes spec Phase 4.
@@ -659,13 +663,30 @@ configurable queries and domains, respecting access restrictions. This completes
 
 ### Validation results (2026-12-08)
 
-| Check                                             | Result                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| format, lint, typecheck, build                    | ✅                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Unit tests                                        | ✅ 25 new for Firecrawl (query, time filter, URLs, redirect links and bot check, robots.txt, page mapping, selection, seen pages, websites, snippets mode, page cap, stale pages, backfill, partial and total failures, key check, server key); core: websites passed, backfill cursor; validation of websites                                                                                                                                |
-| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ web API: websites normalized, Open web listed, server key reported but never returned, empty run body accepted; database and worker suites pass with the new column                                                                                                                                                                                                                                                                        |
-| Live (`LEADGREP_LIVE_TESTS=1`)                    | ✅ key accepted, made-up key rejected; search returns normalized pages (no Google, Reddit or LinkedIn links); one result page read                                                                                                                                                                                                                                                                                                            |
-| End to end, demo account                          | ✅ Project "AI CRM (demo)". "Open web: CRM buyers" (whole web): first run, 30-day backfill and a monitoring run read 12 new pages, 4 leads (score 3) and 8 low intent; the monitoring run skipped every page already seen. "Open web: CRM questions in communities" (6 websites): 4 Quora questions (robots.txt disallows reading: snippets), top score 7; reply drafted. About 58 credits in all, tests and probes included (1,400 → 1,342). |
+| Check                                             | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint, typecheck, build                    | ✅                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Unit tests                                        | ✅ 25 new for Firecrawl (query, time filter, URLs, redirect links and bot check, robots.txt, page mapping, selection, seen pages, websites, snippets mode, page cap, stale pages, backfill, partial and total failures, key check, server key); core: websites passed, backfill cursor; validation of websites                                                                                                                                                                        |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ web API: websites normalized, Open web listed, server key reported but never returned, empty run body accepted; database and worker suites pass with the new column                                                                                                                                                                                                                                                                                                                |
+| Live (`LEADGREP_LIVE_TESTS=1`)                    | ✅ key accepted, made-up key rejected; search returns normalized pages (no Google, Reddit or LinkedIn links); one result page read                                                                                                                                                                                                                                                                                                                                                    |
+| End to end, demo account                          | ✅ (before the popular-sites change below) Project "AI CRM (demo)". "Open web: CRM buyers" (whole web): first run, 30-day backfill and a monitoring run read 12 new pages, 4 leads (score 3) and 8 low intent; the monitoring run skipped every page already seen. "Open web: CRM questions in communities" (6 websites): 4 Quora questions (robots.txt disallows reading: snippets), top score 7; reply drafted. About 58 credits in all, tests and probes included (1,400 → 1,342). |
+
+### Change: popular sites only, never the whole web (2026-12-08)
+
+At the user's request the source no longer searches the whole web. Without websites on the monitor
+it searches `FIRECRAWL_DEFAULT_SITES` (quora.com, bsky.app, medium.com, substack.com, dev.to,
+hashnode.dev, indiehackers.com, producthunt.com, stackexchange.com, mastodon.social).
+
+- Live tests showed one search over several sites returns 1-2 results where one site returns 10,
+  and quoted phrases return nothing on these sites. So each keyword is searched, unquoted, on each
+  site; a run makes up to 10 searches (backfill 20) and the next run continues where it stopped
+  (position in the cursor, format `seen2:`; `seen1:` still read). Results the keyword filter
+  rejects cost no page reads beyond the 10 most relevant.
+- Demo: "Popular forums: CRM buyers" (no websites listed), 30-day backfill: 100 results, 51 without
+  a CRM mention, 23 low intent, 22 leads (Medium 8, dev.to 6, Substack 5, Hashnode 2, Quora 1;
+  top score 4: articles by vendors and consultants); 43 credits. A regular run then continued the
+  rotation (searches 18-28), found 5 new pages, none qualifying; 11 credits. Bluesky and Mastodon
+  returned nothing: search engines index few of their posts. Credits left: 1,267.
 
 ### Notes
 
@@ -677,6 +698,80 @@ configurable queries and domains, respecting access restrictions. This completes
 - Google answered its redirect links with a bot check after a few requests in a row; those results
   were dropped, as designed.
 - Both demo monitors are paused. "Run now" or "Backfill N days" on their pages runs them again.
+
+## Spec Phase 4 rework: one SocialCrawl key for every paid source (done)
+
+**Spec deviation (user decision, 2026-12-08):** spec Phase 4 section E (the open web through
+Firecrawl, with configurable domains) is dropped. Forums and social sites are searched through
+SocialCrawl's own platform APIs instead, and SocialCrawl becomes the default paid service for the
+whole platform, so one key replaces a key per platform. Hacker News keeps its free official API.
+X and Reddit keep twitterapi.io, SocialData, TwexAPI and redditapis.com as optional alternatives.
+
+### Completed
+
+- **Firecrawl removed.** The adapter, its exports, `FIRECRAWL_API_KEY` (env, compose, worker,
+  `.env.example`), the monitor `domains` field (types, validation, form, schema) and
+  `ProviderSearchRequest.domains` are gone; migration `0004_drop_monitor_domains`. Kept from that
+  work: backfills receive and store the provider cursor, and `POST …/run` accepts an empty JSON body.
+- **Shared SocialCrawl code** (`packages/providers/src/socialcrawl/`): client (`x-api-key`, free
+  balance check, documented statuses), the unified post format, and
+  `createSocialCrawlSourceProvider`, the search loop for SocialCrawl-only platforms. LinkedIn now
+  uses the shared client and format, with no behaviour change.
+- **New sources:**
+
+  | Source         | What it finds         | Cost per run                                                               |
+  | -------------- | --------------------- | -------------------------------------------------------------------------- |
+  | Threads        | posts and replies     | 1 credit per page, ≤ 2 pages per keyword (3)                               |
+  | Bluesky        | posts                 | 1 credit per call, ≤ 2 per keyword (3); no cursor, walks back with `until` |
+  | Quora          | questions             | 5 credits per keyword, 1 call                                              |
+  | Stack Overflow | questions and excerpt | 1 credit per keyword, 1 call                                               |
+
+  Each source checks or rebuilds links, keeps up to 5 keywords and has its own reply guidance
+  (Bluesky ≤ 300 characters; Quora a standalone answer; Stack Overflow technical, no promotion).
+
+- **X and Reddit through SocialCrawl.** New `socialcrawl` services, now the default choice. Keys
+  saved before the service choice existed stay on twitterapi.io or redditapis.com. X's
+  `since_time:` becomes SocialCrawl's `since`.
+- **One key, the "credential account":**
+  - `SocialProvider.credentialAccount` and the `CredentialAccount` type; the registry gains
+    `registerAccount`, `findAccount` and `listAccounts`.
+  - Core stores the key like a provider credential under the id `socialcrawl`, encrypted. It can be
+    saved, validated and removed through the existing
+    `/providers/socialcrawl/credentials|validate` routes, so no new routes were needed (a change
+    from the plan's `/provider-accounts`).
+  - The resolver tries the provider's own key, then the workspace's SocialCrawl key, then the
+    server's. `SOCIALCRAWL_API_TOKEN` serves every SocialCrawl source; X-only keys and
+    `REDDIT_API_KEY` still win for X and Reddit.
+  - Connection summaries gain `account` and `accountConnected`.
+- **UI:**
+  - the Providers page opens with a SocialCrawl card: one key form, status, and the sources it
+    unlocks;
+  - source cards say when they use that key;
+  - the monitor form counts sources served by the shared key as ready;
+  - the home page lists Threads, Bluesky, Quora and Stack Overflow.
+
+### Validation results (2026-12-08)
+
+| Check                                             | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint, typecheck, build (48 turbo tasks)   | ✅                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Unit tests                                        | ✅ providers 85 (new `socialcrawl.test.ts`: unified format, Threads cursor paging, `since` cut-off, Bluesky `until` walk, Quora time filter and Spaces filter, Stack Overflow mapping, retries and 401/402, unexpected responses not retried, X and Reddit mapping and parameters, legacy keys, account key check, server keys); core: shared key saved, listed, resolved in order and removed; Firecrawl and websites tests removed                                   |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ database 19, worker 3, web 25. The web suite covers the new sources listed, one SocialCrawl key making every SocialCrawl source ready without being returned, and server keys reported but never returned.                                                                                                                                                                                                                                                          |
+| Migration                                         | ✅ `0004_drop_monitor_domains` applied to the dev database; `monitors.domains` gone                                                                                                                                                                                                                                                                                                                                                                                    |
+| Live (`LEADGREP_LIVE_TESTS=1`, SocialCrawl only)  | ✅ 11 tests: key accepted and a made-up key rejected; Threads, Bluesky, Quora and Stack Overflow, X and Reddit via SocialCrawl, and LinkedIn return normalized posts with valid links                                                                                                                                                                                                                                                                                  |
+| End to end, demo account                          | ✅ Monitor "Forums & social: CRM buyers (SocialCrawl)" (project "AI CRM (demo)", paused), 7-day backfill: Threads 72 posts → 21 leads, Bluesky 37 → 18, Quora 2 → 2, Stack Overflow 0. Top leads: a Threads post asking for a CRM for several business units (score 8), a Quora question on CRMs for plumbing and HVAC firms (7). Reply drafted for the top lead. Providers page and inbox checked in the browser; no key in any page or API response; no reload loop. |
+
+SocialCrawl credits (new key, 100): probes 12, live tests 23, demo backfill 19; 46 left.
+
+### Notes
+
+- Quora's search is slow and sometimes times out upstream (refunded); retries handle it.
+- Stack Overflow had no CRM questions in the last 7 days; it suits developer-tool products best.
+- In the demo workspace X keeps its saved TwexAPI key, and the server's `REDDIT_API_KEY` wins for
+  Reddit, so X and Reddit through SocialCrawl were validated by the live tests.
+- The 26 old Firecrawl leads of the demo monitor are kept (deleting a monitor keeps its leads too);
+  they show their provider id, since the provider is gone. The "Open web: CRM questions in
+  communities" demo monitor was deleted; its 4 leads remain unattached.
 
 ## Next step
 

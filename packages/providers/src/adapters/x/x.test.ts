@@ -396,8 +396,9 @@ describe("X provider", () => {
 
   it("offers the services as a choice in its settings", () => {
     const field = createXProvider().metadata.configFields[0]!;
-    expect(field).toMatchObject({ key: "service", defaultValue: "twitterapi" });
+    expect(field).toMatchObject({ key: "service", defaultValue: "socialcrawl" });
     expect(field.options?.map((option) => option.label)).toEqual([
+      "SocialCrawl",
       "twitterapi.io",
       "SocialData",
       "TwexAPI",

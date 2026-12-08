@@ -55,7 +55,6 @@ export interface MonitorValues {
   keywords: string[];
   excludedKeywords: string[];
   matchKeywords: string[];
-  domains: string[];
   booleanQuery: string | null;
   platforms: ProviderId[];
   pollingIntervalMinutes: Monitor["pollingIntervalMinutes"];

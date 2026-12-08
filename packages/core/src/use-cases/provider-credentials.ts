@@ -1,4 +1,5 @@
 import type {
+  CredentialAccount,
   Id,
   ProviderConnectionSummary,
   ProviderCredentialRecord,
@@ -29,10 +30,14 @@ function toSummary(
   provider: ProviderId,
   record: ProviderCredentialRecord | undefined,
   server: ProviderCredentials | undefined,
+  account:
+    { id: string; record: ProviderCredentialRecord | null | undefined } | undefined = undefined,
 ): ProviderConnectionSummary {
   return {
     provider,
     connected: Boolean(record),
+    account: account?.id ?? null,
+    accountConnected: Boolean(account?.record),
     serverConfigured: Boolean(server?.apiKey),
     serverConfiguration: server?.apiKey ? (server.configuration ?? {}) : null,
     status: record?.status ?? null,
@@ -84,10 +89,18 @@ export function createProviderCredentialService(deps: ProviderCredentialServiceD
   const clock = deps.clock ?? systemClock;
   const server = (providerId: ProviderId) => deps.serverCredentials?.(providerId);
 
-  function requireProvider(providerId: ProviderId) {
+  /** A provider that takes credentials, or a shared account (stored under its own id). */
+  function requireTarget(providerId: ProviderId): {
+    id: string;
+    displayName: string;
+    requiresCredentials: boolean;
+    validateCredentials: CredentialAccount["validateCredentials"];
+  } {
     const provider = deps.providers.find(providerId);
-    if (!provider) throw new NotFoundError("Provider");
-    return provider;
+    if (provider) return provider;
+    const account = deps.providers.findAccount?.(providerId);
+    if (account) return { ...account, requiresCredentials: true };
+    throw new NotFoundError("Provider");
   }
 
   return {
@@ -101,7 +114,31 @@ export function createProviderCredentialService(deps: ProviderCredentialServiceD
       );
       return deps.providers
         .list()
-        .map((provider) => toSummary(provider.id, records.get(provider.id), server(provider.id)));
+        .map((provider) =>
+          toSummary(
+            provider.id,
+            records.get(provider.id),
+            server(provider.id),
+            provider.credentialAccount
+              ? { id: provider.credentialAccount, record: records.get(provider.credentialAccount) }
+              : undefined,
+          ),
+        );
+    },
+
+    /** Shared accounts (one key for several providers) with their connection state. */
+    async listAccounts(workspaceId: Id): Promise<ProviderConnectionSummary[]> {
+      const accounts = deps.providers.listAccounts?.() ?? [];
+      if (accounts.length === 0) return [];
+      const records = new Map(
+        (await providerCredentials.listForWorkspace(workspaceId)).map((record) => [
+          record.provider,
+          record,
+        ]),
+      );
+      return accounts.map((account) =>
+        toSummary(account.id, records.get(account.id), server(account.id)),
+      );
     },
 
     async connect(
@@ -109,7 +146,7 @@ export function createProviderCredentialService(deps: ProviderCredentialServiceD
       providerId: ProviderId,
       input: ConnectProviderInput,
     ): Promise<ProviderConnectionSummary> {
-      const provider = requireProvider(providerId);
+      const provider = requireTarget(providerId);
       if (!provider.requiresCredentials) {
         throw new BusinessValidationError(`${provider.displayName} does not use credentials`);
       }
@@ -129,7 +166,15 @@ export function createProviderCredentialService(deps: ProviderCredentialServiceD
           : null,
         configuration: data.configuration,
       });
-      return toSummary(provider.id, record, server(provider.id));
+      const accountId = deps.providers.find(provider.id)?.credentialAccount;
+      return toSummary(
+        provider.id,
+        record,
+        server(provider.id),
+        accountId
+          ? { id: accountId, record: await providerCredentials.find(workspaceId, accountId) }
+          : undefined,
+      );
     },
 
     /** Calls the provider to check the stored credentials and records the outcome. */
@@ -137,7 +182,7 @@ export function createProviderCredentialService(deps: ProviderCredentialServiceD
       workspaceId: Id,
       providerId: ProviderId,
     ): Promise<{ valid: boolean; message?: string }> {
-      const provider = requireProvider(providerId);
+      const provider = requireTarget(providerId);
       const record = await providerCredentials.find(workspaceId, provider.id);
       if (!record) throw new NotFoundError("Provider credentials");
 
@@ -177,11 +222,26 @@ export function createCredentialResolver(deps: {
   repositories: Pick<Repositories, "providerCredentials">;
   cipher: SecretCipher;
   fallback?: (providerId: ProviderId) => ProviderCredentials | undefined;
+  /** The shared account a provider can use (`SocialProvider.credentialAccount`). */
+  accountOf?: (providerId: ProviderId) => string | undefined;
 }): CredentialResolver {
   return {
     async resolve(workspaceId, providerId) {
-      const record = await deps.repositories.providerCredentials.find(workspaceId, providerId);
+      const { providerCredentials } = deps.repositories;
+      const record = await providerCredentials.find(workspaceId, providerId);
       if (record) return decryptRecord(deps.cipher, record);
+      // The workspace's shared account key (e.g. one SocialCrawl key for many platforms).
+      const accountId = deps.accountOf?.(providerId);
+      const account = accountId
+        ? await providerCredentials.find(workspaceId, accountId)
+        : undefined;
+      if (accountId && account) {
+        const credentials = decryptRecord(deps.cipher, account);
+        return {
+          ...credentials,
+          configuration: { ...credentials.configuration, service: accountId },
+        };
+      }
       return deps.fallback?.(providerId);
     },
   };

@@ -1,5 +1,5 @@
 import type { ProviderConnectionSummary } from "@leadgrep/types";
-import type { ProviderMetadata } from "@leadgrep/providers";
+import type { LeadGrepCredentialAccount, ProviderMetadata } from "@leadgrep/providers";
 import type { ServerContainer } from "./container";
 
 /** Browser-safe provider description: metadata plus connection state, never secrets. */
@@ -26,6 +26,8 @@ export async function listProviderSettings(
     connection: connections.get(provider.id) ?? {
       provider: provider.id,
       connected: false,
+      account: provider.credentialAccount ?? null,
+      accountConnected: false,
       serverConfigured: false,
       serverConfiguration: null,
       status: null,
@@ -33,6 +35,45 @@ export async function listProviderSettings(
       configuration: {},
     },
   }));
+}
+
+/** A shared account (one key for several providers, e.g. SocialCrawl), browser-safe. */
+export interface AccountSettings {
+  id: string;
+  displayName: string;
+  metadata: LeadGrepCredentialAccount["metadata"];
+  connection: ProviderConnectionSummary;
+  /** Display names of the providers this key serves. */
+  providers: string[];
+}
+
+export async function listAccountSettings(
+  container: ServerContainer,
+  workspaceId: string,
+): Promise<AccountSettings[]> {
+  const connections = new Map(
+    (await container.credentials.listAccounts(workspaceId)).map((c) => [c.provider, c]),
+  );
+  return container.providers.listAccounts().map((account) => ({
+    id: account.id,
+    displayName: account.displayName,
+    metadata: account.metadata,
+    connection: connections.get(account.id)!,
+    providers: container.providers
+      .list()
+      .filter((provider) => provider.credentialAccount === account.id)
+      .map((provider) => provider.displayName),
+  }));
+}
+
+/** Whether a provider can search now: no key needed, its own key, a shared key or a server key. */
+export function providerReady(provider: ProviderSettings): boolean {
+  return (
+    !provider.requiresCredentials ||
+    provider.connection.connected ||
+    provider.connection.accountConnected ||
+    provider.connection.serverConfigured
+  );
 }
 
 /** Projects and selectable sources for the monitor form. */
@@ -44,16 +85,15 @@ export async function getMonitorFormOptions(container: ServerContainer, workspac
   return {
     projects: projects.items.map(({ id, name, keywords }) => ({ id, name, keywords })),
     providers: providers.map((provider) => {
-      const ready =
-        !provider.requiresCredentials ||
-        provider.connection.connected ||
-        provider.connection.serverConfigured;
+      const ready = providerReady(provider);
       const note =
         provider.id === "mock"
           ? "Development only: generates fake posts labelled [MOCK DATA]."
           : ready
             ? undefined
-            : "Add credentials under Providers first.";
+            : provider.connection.account
+              ? "Add your SocialCrawl key under Providers first."
+              : "Add credentials under Providers first.";
       return { id: provider.id, displayName: provider.displayName, ready, note };
     }),
   };
@@ -73,7 +113,7 @@ export function leadSource(
   lead: { provider: string; metadata: Record<string, unknown> },
 ): string {
   const provider = providerName(container, lead.provider);
-  // Web pages name their site: "Open web (indiehackers.com) via Firecrawl".
+  // Items found on a website name it: "Source (example.com) via Service".
   const domain = lead.metadata.domain;
   const name = typeof domain === "string" && domain ? `${provider} (${domain})` : provider;
   const via = lead.metadata.via;

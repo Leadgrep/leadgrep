@@ -316,14 +316,13 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           name: "CRM",
           keywords: ["crm alternative"],
           matchKeywords: ["crm"],
-          domains: ["https://www.IndieHackers.com/forum"],
           platforms: ["hackernews"],
           isActive: false,
         },
       });
       expect(created.status).toBe(201);
       expect(created.json.data.matchKeywords).toEqual(["crm"]);
-      expect(created.json.data.domains).toEqual(["indiehackers.com"]);
+      expect(created.json.data).not.toHaveProperty("domains");
       monitorId = created.json.data.id;
       const params = { workspaceId: workspaceA, monitorId };
 
@@ -777,19 +776,24 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           requiresCredentials: true,
           connection: expect.objectContaining({ connected: false, serverConfigured: false }),
         }),
-        expect.objectContaining({
-          id: "firecrawl",
-          displayName: "Open web",
-          requiresCredentials: true,
-          connection: expect.objectContaining({ connected: false, serverConfigured: false }),
-        }),
+        ...["threads", "bluesky", "quora", "stackoverflow"].map((id) =>
+          expect.objectContaining({
+            id,
+            requiresCredentials: true,
+            connection: expect.objectContaining({
+              connected: false,
+              account: "socialcrawl",
+              accountConnected: false,
+              serverConfigured: false,
+            }),
+          }),
+        ),
       ]);
 
       // A key in the server's environment is reported, never returned.
       const serverKey = "twitterapi-server-SECRET-key";
       const redditServerKey = "redditapis-server-SECRET-key";
       const linkedInServerKey = "socialcrawl-server-SECRET-key";
-      const firecrawlServerKey = "fc-server-SECRET-key";
       setContainerForTesting(
         createServerContainer({
           ...containerOptions,
@@ -797,7 +801,6 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
             TWITTER_API_KEY: serverKey,
             REDDIT_API_KEY: redditServerKey,
             SOCIALCRAWL_API_TOKEN: linkedInServerKey,
-            FIRECRAWL_API_KEY: firecrawlServerKey,
           },
         }),
       );
@@ -828,12 +831,12 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         });
         expect(JSON.stringify(withServerKey.json)).not.toContain(redditServerKey);
         expect(JSON.stringify(withServerKey.json)).not.toContain(linkedInServerKey);
-        expect(connection("firecrawl")).toMatchObject({
+        // The SocialCrawl key serves every SocialCrawl source; X and Reddit keep their own keys.
+        expect(connection("threads")).toMatchObject({
           connected: false,
           serverConfigured: true,
-          serverConfiguration: { content: "pages" },
+          serverConfiguration: { service: "socialcrawl" },
         });
-        expect(JSON.stringify(withServerKey.json)).not.toContain(firecrawlServerKey);
       } finally {
         setContainerForTesting(container);
       }
@@ -845,6 +848,63 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
       });
       expect(put.status).toBe(422);
       expect(JSON.stringify(put.json)).not.toContain("secret-value-123");
+    });
+
+    it("saves one SocialCrawl key for every SocialCrawl source, never returning it", async () => {
+      const params = { workspaceId: workspaceA, providerId: "socialcrawl" };
+      const accountKey = "socialcrawl-workspace-SECRET-key";
+      const put = await call(credentialsRoute.PUT, {
+        cookie: ada,
+        method: "PUT",
+        params,
+        body: { apiKey: accountKey, configuration: {} },
+      });
+      expect(put.status).toBe(200);
+      expect(put.json.data).toMatchObject({ provider: "socialcrawl", connected: true });
+      expect(JSON.stringify(put.json)).not.toContain(accountKey);
+
+      const listed = await call(providersRoute.GET, {
+        cookie: ada,
+        params: { workspaceId: workspaceA },
+      });
+      const connections = listed.json.data as {
+        id: string;
+        connection: { connected: boolean; accountConnected: boolean };
+      }[];
+      for (const id of [
+        "linkedin",
+        "reddit",
+        "x",
+        "threads",
+        "bluesky",
+        "quora",
+        "stackoverflow",
+      ]) {
+        expect(connections.find((provider) => provider.id === id)?.connection).toMatchObject({
+          connected: false,
+          accountConnected: true,
+        });
+      }
+      expect(
+        connections.find((provider) => provider.id === "hackernews")?.connection,
+      ).toMatchObject({ accountConnected: false });
+      expect(JSON.stringify(listed.json)).not.toContain(accountKey);
+
+      const removed = await call(credentialsRoute.DELETE, {
+        cookie: ada,
+        method: "DELETE",
+        params,
+      });
+      expect(removed.status).toBe(204);
+      const after = await call(providersRoute.GET, {
+        cookie: ada,
+        params: { workspaceId: workspaceA },
+      });
+      expect(
+        (after.json.data as { id: string; connection: { accountConnected: boolean } }[]).find(
+          (provider) => provider.id === "threads",
+        )?.connection.accountConnected,
+      ).toBe(false);
     });
 
     it("lets members read but not manage providers or the workspace", async () => {

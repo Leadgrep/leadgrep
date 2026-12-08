@@ -131,16 +131,35 @@ describe("mock provider", () => {
 });
 
 describe("built-in registry", () => {
-  it("registers Hacker News and X, and the mock only when enabled", () => {
+  it("registers the built-in sources, and the mock only when enabled", () => {
     expect(
       createBuiltinProviderRegistry()
         .list()
         .map((p) => p.id),
-    ).toEqual(["hackernews", "linkedin", "reddit", "x", "firecrawl"]);
+    ).toEqual([
+      "hackernews",
+      "linkedin",
+      "reddit",
+      "x",
+      "threads",
+      "bluesky",
+      "quora",
+      "stackoverflow",
+    ]);
     expect(
       createBuiltinProviderRegistry({ enableMock: true })
         .list()
         .map((p) => p.id),
-    ).toEqual(["hackernews", "linkedin", "reddit", "x", "firecrawl", "mock"]);
+    ).toEqual([
+      "hackernews",
+      "linkedin",
+      "reddit",
+      "x",
+      "threads",
+      "bluesky",
+      "quora",
+      "stackoverflow",
+      "mock",
+    ]);
   });
 });

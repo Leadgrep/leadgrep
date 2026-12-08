@@ -21,6 +21,13 @@ const PLATFORM_GUIDANCE: Record<string, string> = {
     "Reddit: conversational, like a knowledgeable community member. Self-promotion is frowned upon, so help first and disclose clearly.",
   x: "X (Twitter): a single reply of at most 260 characters, no hashtags.",
   linkedin: "LinkedIn: professional and warm, two or three short paragraphs at most.",
+  threads: "Threads: casual and friendly, a single reply of at most 450 characters, no hashtags.",
+  bluesky:
+    "Bluesky: a single reply of at most 280 characters (Bluesky's limit is 300), no hashtags. The community dislikes marketing.",
+  quora:
+    "Quora: a helpful answer to the question, a few short paragraphs, that stands on its own. Explain the options and how to choose; plain text.",
+  stackoverflow:
+    "Stack Overflow: a technical answer to the question only, with steps or code where useful. Promotion is not allowed: do not mention the product unless it directly solves the problem, and then disclose the affiliation.",
 };
 const DEFAULT_GUIDANCE = "A public forum or web page: friendly, concise and specific.";
 

@@ -1,22 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { createRedditProvider } from "./provider";
+import type { RedditServiceId } from "./service";
 
 /**
- * Calls redditapis.com with REDDIT_API_KEY from the root .env. Opt in with LEADGREP_LIVE_TESTS=1.
- * Costs 2 search calls (about $0.003, or 2 reads of a plan); the key check is free.
+ * Calls the real services with the keys in the root .env: SOCIALCRAWL_API_TOKEN (1 credit per page,
+ * at most 2 pages) and REDDIT_API_KEY for redditapis.com (2 search calls, about $0.003). Opt in
+ * with LEADGREP_LIVE_TESTS=1; each service is skipped without its key. Key checks are free.
  */
-const apiKey = process.env.REDDIT_API_KEY?.trim() || undefined;
+const live = process.env.LEADGREP_LIVE_TESTS === "1";
+const keys: Record<RedditServiceId, string | undefined> = {
+  socialcrawl: process.env.SOCIALCRAWL_API_TOKEN?.trim().replace(/^"|"$/g, "") || undefined,
+  redditapis: process.env.REDDIT_API_KEY?.trim() || undefined,
+};
+const names: Record<RedditServiceId, string> = {
+  socialcrawl: "SocialCrawl",
+  redditapis: "redditapis.com",
+};
 
-describe.skipIf(process.env.LEADGREP_LIVE_TESTS !== "1" || !apiKey)(
-  "Reddit via redditapis.com (live)",
-  () => {
+for (const service of Object.keys(keys) as RedditServiceId[]) {
+  const apiKey = keys[service];
+  describe.skipIf(!live || !apiKey)(`Reddit via ${names[service]} (live)`, () => {
     const provider = createRedditProvider();
+    const credentials = { apiKey, configuration: { service } };
 
     it("accepts the configured key and rejects a made-up one", async () => {
-      expect(await provider.validateCredentials({ apiKey })).toEqual({ valid: true });
-      expect(await provider.validateCredentials({ apiKey: "not-a-real-key" })).toMatchObject({
-        valid: false,
-      });
+      expect(await provider.validateCredentials(credentials)).toEqual({ valid: true });
+      expect(
+        await provider.validateCredentials({
+          apiKey: "not-a-real-key",
+          configuration: { service },
+        }),
+      ).toMatchObject({ valid: false });
     }, 60_000);
 
     it("returns recent normalized posts", async () => {
@@ -25,7 +39,7 @@ describe.skipIf(process.env.LEADGREP_LIVE_TESTS !== "1" || !apiKey)(
         keywords: ["looking for a crm"],
         since,
         limit: 20,
-        credentials: { apiKey },
+        credentials,
       });
       expect(result.posts.length).toBeGreaterThan(0);
       for (const post of result.posts) {
@@ -34,8 +48,8 @@ describe.skipIf(process.env.LEADGREP_LIVE_TESTS !== "1" || !apiKey)(
         );
         expect(post.content.length).toBeGreaterThan(0);
         expect(post.publishedAt!.getTime()).toBeGreaterThanOrEqual(since.getTime());
-        expect(post.metadata?.via).toBe("redditapis.com");
+        expect(post.metadata?.via).toBe(names[service]);
       }
     }, 120_000);
-  },
-);
+  });
+}

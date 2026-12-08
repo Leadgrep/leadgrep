@@ -56,16 +56,15 @@
   `javascript:` and `data:` URLs.
 - `redactSecrets` strips keys, tokens, passwords and authorization values before logging.
 
-## Open web pages (Firecrawl)
+## Shared provider key (SocialCrawl)
 
-- Pages are read through Firecrawl only: LeadGrep's own requests to other sites are limited to
-  `https://<host>/robots.txt` and Google's redirect links (`google.com/goto`, read without
-  following). Neither carries a key, cookie or user data.
-- Result URLs must be public `http(s)` names: IP addresses, `localhost` and private-use suffixes
-  (`.local`, `.internal`, …) are dropped before anything is fetched.
-- A page is read only when its site's robots.txt allows robots (an unreachable robots.txt counts
-  as "no"), with Firecrawl's basic proxy, never its stealth proxies. When Google answers a redirect
-  link with its bot check, the run stops asking Google. Otherwise the lead keeps the search snippet.
+- One SocialCrawl key serves several providers. It is stored like any provider credential:
+  encrypted with AES-256-GCM, bound to its workspace and the account id `socialcrawl`, never
+  returned to the browser or written to logs.
+- Only the worker decrypts it, when a provider without its own key searches. It is sent only to
+  `https://www.socialcrawl.dev`, in the `x-api-key` header, never in a URL.
+- Links in results are checked per platform (e.g. `threads.com/@user/post/…`, questions on
+  `www.quora.com` only) or rebuilt from ids. Posts without a valid link are dropped.
 
 ## AI scoring and prompt injection
 

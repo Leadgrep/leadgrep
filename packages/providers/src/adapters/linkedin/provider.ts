@@ -13,6 +13,7 @@ import {
   type LinkedInSearchService,
   type LinkedInServiceId,
 } from "./service";
+import { SOCIALCRAWL_ACCOUNT_ID } from "../../socialcrawl/client";
 import { socialCrawlService } from "./socialcrawl";
 
 const PROVIDER_ID = "linkedin";
@@ -152,6 +153,7 @@ export function createLinkedInProvider(options: LinkedInProviderOptions = {}): L
     displayName: "LinkedIn",
     capabilities: { search: true, pagination: true, incrementalSync: true },
     requiresCredentials: true,
+    credentialAccount: SOCIALCRAWL_ACCOUNT_ID,
     metadata: {
       description:
         "Public LinkedIn posts, searched through a third-party API (LinkedIn offers no public search API).",
@@ -180,7 +182,7 @@ export function createLinkedInProvider(options: LinkedInProviderOptions = {}): L
       ],
       setupInstructions: [
         ...Object.values(services).map((service) => service.setup),
-        "Paste the key and save; or set SOCIALCRAWL_API_TOKEN on the server for every workspace.",
+        "Uses your SocialCrawl key (saved once under SocialCrawl above, or SOCIALCRAWL_API_TOKEN on the server).",
       ],
       notes: [
         "Searches public posts (not comments), up to 5 keywords and 2 pages (about 20 newest posts) each per run.",

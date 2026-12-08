@@ -29,7 +29,6 @@ x-app-environment: &app-environment
   SOCIALDATA_API_KEY: ${SOCIALDATA_API_KEY:-}
   TWEX_API_KEY: ${TWEX_API_KEY:-}
   SOCIALCRAWL_API_TOKEN: ${SOCIALCRAWL_API_TOKEN:-}
-  FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
 
 services:
   web:

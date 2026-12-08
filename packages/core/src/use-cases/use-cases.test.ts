@@ -248,18 +248,6 @@ describe("monitors", () => {
     });
     expect(updated.matchKeywords).toEqual(["CRM"]);
   });
-
-  it("stores websites as bare hostnames and rejects invalid ones", async () => {
-    const { service, monitor } = await setup();
-    expect(monitor.domains).toEqual([]);
-    const updated = await service.updateMonitor(workspaceId, monitor.id, {
-      domains: ["https://www.IndieHackers.com/forum", "indiehackers.com", "quora.com"],
-    });
-    expect(updated.domains).toEqual(["indiehackers.com", "quora.com"]);
-    await expect(
-      service.updateMonitor(workspaceId, monitor.id, { domains: ["not a site"] }),
-    ).rejects.toThrow(/Enter websites like example.com/);
-  });
 });
 
 describe("scheduling and dispatch", () => {
@@ -727,6 +715,8 @@ describe("provider credentials", () => {
     expect(summary).toEqual({
       provider: "reddit",
       connected: true,
+      account: null,
+      accountConnected: false,
       serverConfigured: false,
       serverConfiguration: null,
       status: "unvalidated",
@@ -824,5 +814,93 @@ describe("provider credentials", () => {
       configuration: {},
     });
     expect(await resolver.resolve(workspaceId, "x")).toBeUndefined();
+  });
+
+  describe("a shared account key (one key for several providers)", () => {
+    const threads = provider("threads", {
+      requiresCredentials: true,
+      credentialAccount: "socialcrawl",
+    });
+    const x = provider("x", { requiresCredentials: true, credentialAccount: "socialcrawl" });
+    const accountValidate = vi.fn(async (creds: { apiKey?: string }) => ({
+      valid: creds.apiKey === "sc-key",
+    }));
+    const accountLookup: ProviderLookup = {
+      ...lookup(provider("hackernews"), threads, x),
+      findAccount: (id) =>
+        id === "socialcrawl"
+          ? { id, displayName: "SocialCrawl", validateCredentials: accountValidate }
+          : undefined,
+      listAccounts: () => [
+        { id: "socialcrawl", displayName: "SocialCrawl", validateCredentials: accountValidate },
+      ],
+    };
+    const accountService = () =>
+      createProviderCredentialService({
+        repositories,
+        providers: accountLookup,
+        cipher: testCipher,
+        clock,
+      });
+
+    it("saves, validates and lists the account key without returning it", async () => {
+      const service = accountService();
+      expect((await service.listAccounts(workspaceId))[0]).toMatchObject({
+        provider: "socialcrawl",
+        connected: false,
+      });
+      await service.connect(workspaceId, "socialcrawl", { apiKey: "sc-key", configuration: {} });
+      expect(await service.validate(workspaceId, "socialcrawl")).toEqual({ valid: true });
+      expect(accountValidate).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sc-key" }));
+      const accounts = await service.listAccounts(workspaceId);
+      expect(accounts[0]).toMatchObject({
+        provider: "socialcrawl",
+        connected: true,
+        status: "valid",
+      });
+      const connections = await service.listConnections(workspaceId);
+      expect(connections.find((c) => c.provider === "threads")).toMatchObject({
+        connected: false,
+        account: "socialcrawl",
+        accountConnected: true,
+      });
+      expect(connections.find((c) => c.provider === "hackernews")).toMatchObject({
+        account: null,
+        accountConnected: false,
+      });
+      expect(JSON.stringify([accounts, connections])).not.toContain("sc-key");
+
+      await service.disconnect(workspaceId, "socialcrawl");
+      expect(
+        (await service.listConnections(workspaceId)).find((c) => c.provider === "threads"),
+      ).toMatchObject({ accountConnected: false });
+    });
+
+    it("resolves a provider's own key, then the account key, then the deployment's", async () => {
+      const service = accountService();
+      const resolver = createCredentialResolver({
+        repositories,
+        cipher: testCipher,
+        fallback: (id) => (id === "x" ? { apiKey: "env-key" } : undefined),
+        accountOf: (id) => accountLookup.find(id)?.credentialAccount,
+      });
+      expect(await resolver.resolve(workspaceId, "x")).toEqual({ apiKey: "env-key" });
+      await service.connect(workspaceId, "socialcrawl", { apiKey: "sc-key", configuration: {} });
+      expect(await resolver.resolve(workspaceId, "x")).toEqual({
+        apiKey: "sc-key",
+        apiSecret: undefined,
+        configuration: { service: "socialcrawl" },
+      });
+      expect((await resolver.resolve(workspaceId, "threads"))?.apiKey).toBe("sc-key");
+      expect(await resolver.resolve(workspaceId, "hackernews")).toBeUndefined();
+      await service.connect(workspaceId, "x", {
+        apiKey: "tw-key",
+        configuration: { service: "twitterapi" },
+      });
+      expect(await resolver.resolve(workspaceId, "x")).toMatchObject({
+        apiKey: "tw-key",
+        configuration: { service: "twitterapi" },
+      });
+    });
   });
 });

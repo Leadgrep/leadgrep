@@ -7,7 +7,9 @@ import type {
 } from "../../contracts/provider";
 import { isProviderError, providerErrors } from "../../errors/provider-errors";
 import { createServiceHttp, defaultSleep, type ServiceHttp } from "../../http/service-http";
+import { SOCIALCRAWL_ACCOUNT_ID } from "../../socialcrawl/client";
 import { redditApisService } from "./redditapis";
+import { socialCrawlRedditService } from "./socialcrawl";
 import {
   isRedditServiceId,
   type RedditPost,
@@ -21,9 +23,13 @@ const REDDIT_URL = "https://www.reddit.com";
 
 /** Every supported service, in the order shown to users. */
 export const REDDIT_SEARCH_SERVICES: Record<RedditServiceId, RedditSearchService> = {
+  socialcrawl: socialCrawlRedditService,
   redditapis: redditApisService,
 };
-export const DEFAULT_REDDIT_SERVICE: RedditServiceId = "redditapis";
+/** The service new keys are for: SocialCrawl, whose one key searches every paid source. */
+export const DEFAULT_REDDIT_SERVICE: RedditServiceId = "socialcrawl";
+/** Credentials saved before the service choice existed were redditapis.com keys. */
+const LEGACY_REDDIT_SERVICE: RedditServiceId = "redditapis";
 
 /** One search per keyword: at most 10 keywords and 2 pages (≤ 200 posts) each per run. */
 const MAX_KEYWORDS_PER_RUN = 10;
@@ -125,7 +131,7 @@ export function redditPostToPost(post: RedditPost, via: string): NormalizedPost 
 }
 
 /**
- * Reddit posts through a third-party search service (redditapis.com for now; `configuration.service`
+ * Reddit posts through a third-party search service (SocialCrawl or redditapis.com; `configuration.service`
  * next to the key). Each keyword is one exact-phrase search over the narrowest time window that
  * covers `since`; results are filtered to `since`, de-duplicated and returned newest first.
  */
@@ -139,7 +145,7 @@ export function createRedditProvider(options: RedditProviderOptions = {}): LeadG
     if (!apiKey) {
       throw providerErrors.notConfigured(PROVIDER_ID, "Add an API key to search Reddit");
     }
-    const chosen = credentials?.configuration?.service ?? DEFAULT_REDDIT_SERVICE;
+    const chosen = credentials?.configuration?.service ?? LEGACY_REDDIT_SERVICE;
     if (!isRedditServiceId(chosen)) {
       throw providerErrors.invalidRequest(
         PROVIDER_ID,
@@ -171,6 +177,7 @@ export function createRedditProvider(options: RedditProviderOptions = {}): LeadG
     displayName: "Reddit",
     capabilities: { search: true, pagination: true, incrementalSync: true },
     requiresCredentials: true,
+    credentialAccount: SOCIALCRAWL_ACCOUNT_ID,
     metadata: {
       description:
         "Public Reddit posts, searched through a third-party Reddit API (the official API is closed to most new apps).",
@@ -199,7 +206,7 @@ export function createRedditProvider(options: RedditProviderOptions = {}): LeadG
       ],
       setupInstructions: [
         ...Object.values(services).map((service) => service.setup),
-        "Paste the key and save; or set REDDIT_API_KEY on the server for every workspace.",
+        "With a SocialCrawl key saved above, Reddit works without a key of its own. For redditapis.com, choose it, paste its key and save; or set REDDIT_API_KEY on the server.",
       ],
       notes: [
         "Searches posts (not comments), up to 10 keywords per run, each as an exact phrase.",

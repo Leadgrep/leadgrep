@@ -66,7 +66,10 @@ const SOURCES = [
   { name: "Reddit", available: true },
   { name: "X", available: true },
   { name: "LinkedIn", available: true },
-  { name: "The open web", available: true },
+  { name: "Threads", available: true },
+  { name: "Bluesky", available: true },
+  { name: "Quora", available: true },
+  { name: "Stack Overflow", available: true },
 ];
 
 export default function HomePage() {
