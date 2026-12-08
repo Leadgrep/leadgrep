@@ -841,9 +841,144 @@ Docs only: no code changed, so no build or tests were needed.
   They are harmless, but could be removed if the pipeline is never split.
 - `infra/docker` and `infra/monitoring` are empty placeholder folders (`.gitkeep`).
 
+## Spec Phase 10: final validation (done)
+
+Run on 2026-12-08 against commit `6ee2d31` (clean working tree).
+
+### Spec Phase 10 commands
+
+| Command                                                         | Result                                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm install --frozen-lockfile`                                | ✅                                                                                         |
+| `pnpm format:check`                                             | ✅                                                                                         |
+| `pnpm lint` (`--force`, no Turborepo cache)                     | ✅ 22 tasks                                                                                |
+| `pnpm typecheck` (`--force`)                                    | ✅ 22 tasks                                                                                |
+| `pnpm test` (`--force`)                                         | ✅ 22 tasks, 283 unit tests                                                                |
+| `pnpm build` (`--force`)                                        | ✅ 13 tasks                                                                                |
+| `LEADGREP_REQUIRE_SERVICES=1 pnpm test:integration` (`--force`) | ✅ 60 passed; 20 opt-in live tests skipped                                                 |
+| `docker compose config --quiet`                                 | ✅ with a complete `.env`; refuses (by design) without `POSTGRES_PASSWORD` / `AUTH_SECRET` |
+| `docker compose -f docker-compose.dev.yml config --quiet`       | ✅                                                                                         |
+| Build both images (from a fresh `git clone`)                    | ✅ worker 310 MB (50 s), web 329 MB (60 s)                                                 |
+| `infra/scripts/docker-smoke-test.sh`                            | ✅                                                                                         |
+
+### Acceptance journey (spec section "Acceptance criteria")
+
+A fresh clone of the commit, `.env` made from `.env.example` with newly generated secrets plus the
+Gemini and SocialCrawl keys, run as its own Compose project (`leadgrep-e2e`, port 3090). Steps 5–24
+were driven through the REST API (the browser extension was not connected) and the server-rendered
+pages, by a script that never prints secrets.
+
+| #     | Step                                      | Result                                                                                           |
+| ----- | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1–4   | Clone, configure, start services/app      | ✅ `docker compose up -d`: migrate exited 0, all services healthy                                |
+| 5     | Register                                  | ✅ sign-up and session                                                                           |
+| 6     | Create a workspace                        | ✅                                                                                               |
+| 7     | Create a product project                  | ✅                                                                                               |
+| 8     | AI key                                    | ✅ server Gemini key reported (`source: server`), never returned                                 |
+| 9     | Provider credentials                      | ✅ server SocialCrawl key: all 8 sources ready; key in no response                               |
+| 10–11 | Monitor on Hacker News + Bluesky          | ✅                                                                                               |
+| 12    | Run the monitor                           | ✅ queued                                                                                        |
+| 13–16 | Retrieve, normalize/dedupe, filter, score | ✅ Bluesky 100 fetched → 37 leads; Hacker News 17 → 5; all 42 AI-scored                          |
+| 17    | Leads in PostgreSQL                       | ✅ 42                                                                                            |
+| 18–19 | Dashboard, lead inbox, lead page          | ✅ totals, score distribution, recent runs; inbox and lead page show the leads                   |
+| 20    | Filter and sort                           | ✅ by provider, `minScore` (7: 0 leads, 4: 5 leads), sort by score and by published date         |
+| 21    | Open the original source                  | ✅ `bsky.app/profile/…/post/…` answers 200                                                       |
+| 22    | Update status                             | ✅ `contacted`, `status_changed` event                                                           |
+| 23    | Generate a reply                          | ✅ 268 characters (Bluesky limit 300), affiliation disclosed, `reply_generated` event            |
+| 24    | Restart without losing data               | ✅ `docker compose down` + `up -d`: same session, 42 leads, status and draft kept, sign-in works |
+
+### "Additionally"
+
+- **Every shared package builds on its own:** ✅ `pnpm --filter @leadgrep/<package> build` for all 10.
+- **Whole monorepo through Turborepo:** ✅ (above).
+- **Web and worker deploy separately:** ✅ separate Dockerfiles, images and health checks.
+- **No dependency on private cloud services:** ✅ no `leadgrep-cloud` or LeadGrep-hosted URL anywhere
+  in `apps/` or `packages/`.
+- **Consumable by `leadgrep-cloud`:** ✅ `pnpm pack` of `@leadgrep/core` holds only `dist/`, README,
+  LICENSE and `package.json`, with `workspace:*` rewritten to versions.
+
+### Security checks
+
+- SocialCrawl and Gemini keys appear in no API response and no rendered page (dashboard, inbox,
+  providers, settings).
+- No key or secret in the container logs. Only the logs after the restart were scanned; `down`
+  removed the earlier ones.
+- `.env` is not tracked by git.
+
+SocialCrawl credits: 2 for this validation (43 → 41).
+
+### Known limitations
+
+- **Reserved queues.** Three queues are defined but unused, kept on purpose (see "Phase 10
+  follow-ups").
+- **Live provider tests stay manual.** They are opt-in and spend credits.
+
+### Requires real provider credentials
+
+- Paid sources need a SocialCrawl key (LinkedIn, X, Reddit, Threads, Bluesky, Quora, Stack
+  Overflow) or a TwexAPI / redditapis.com key for X / Reddit. All of them were validated live in
+  earlier phases.
+- AI scoring and reply drafts need a Gemini or OpenAI key; without one, leads are stored unscored.
+
+## Phase 10 follow-ups (done)
+
+User decisions after Phase 10 (2026-12-08): pause the dev X monitors; record `created` lead events
+(new leads only, no backfill); keep the unused queues as reserved; repeat the acceptance journey in
+the browser on a fresh Docker install.
+
+### Completed
+
+- **Dev X monitors paused.** "X: people looking for customers", "X via SocialData: CRM shoppers"
+  and "X via TwexAPI: email outreach tools" ran on SocialCrawl every hour or six hours. They were
+  paused like the app's pause action does (`is_active = false`, `next_run_at = null`). No active
+  monitor is left in the dev workspace.
+- **`created` lead events.**
+  - Discovery records one `created` event per newly stored lead, in the same transaction as the
+    leads, the cursor and the run (`actorUserId: null`; metadata `monitorId`, `runId`, `provider`,
+    `intentScore`, `backfillDays` for backfills). Known posts get none; a failed run writes nothing.
+  - New `LeadEventRepository.recordMany` (one INSERT), with Drizzle and in-memory implementations.
+  - The lead page already listed discovery as "Discovered" from the lead's date, so it is unchanged.
+    Leads stored before this change have no `created` event (no backfill, by decision).
+- **Reserved queues.** `post-normalization`, `intent-scoring` and `lead-enrichment` stay, marked as
+  reserved in `packages/queue/src/definitions.ts`. `docs/database.md` now says `enriched` is
+  reserved too.
+- **Bug found by the browser run, fixed: inbox filters were ignored.**
+  - The inbox form sends every field, so "Any" and "All projects" arrived as `minScore=` and
+    `projectId=`. The query schema rejected those, and the page showed "Some filters in the address
+    were invalid and were ignored" with no filter applied. The API answered 400.
+  - `leadListQuerySchema` now ignores empty query values (`ignoringEmptyQueryValues` in
+    `@leadgrep/validation`).
+  - Tests: validation unit test, API integration test.
+
+### Browser acceptance journey (Chrome, fresh Docker install, port 3090)
+
+Built from the working tree with newly generated secrets; a throwaway test account.
+
+| #     | Step                                 | Result                                                                                                                                     |
+| ----- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 5–7   | Sign up, workspace, project          | ✅ through onboarding                                                                                                                      |
+| 8–9   | AI key, provider credentials         | ✅ Settings: "Server key"; Providers: SocialCrawl "Server key", every paid source "Uses your SocialCrawl key"; no key typed in the browser |
+| 10–12 | Monitor (Hacker News + Bluesky), run | ✅ created paused, "Run now"; the page refreshed itself until the runs finished                                                            |
+| 13–17 | Retrieve, filter, score, store       | ✅ Bluesky 100 fetched → 26 leads; Hacker News 17 → 7                                                                                      |
+| 18–20 | Dashboard, inbox, filter and sort    | ✅ after the fix: score 5+ by intent (2 leads); search "hubspot", newest posts first                                                       |
+| 21    | Open the original                    | ✅ opens the Hacker News item in a new tab                                                                                                 |
+| 22    | Status                               | ✅ Contacted; history "Marked contacted"                                                                                                   |
+| 23    | Draft and copy a reply               | ✅ drafted (630 characters). Copy with a real click succeeded; when the clipboard is blocked, the draft is selected with a Ctrl+C hint     |
+| —     | `created` event                      | ✅ the lead's events: `created` (monitor, run, provider, score), `status_changed`, `reply_generated`                                       |
+| 24    | Restart                              | ✅ `docker compose down` + `up -d`: still signed in; leads, status and draft kept                                                          |
+
+- No secret in the container logs.
+- A GIF of the journey was downloaded in the browser as `leadgrep-acceptance-journey.gif`.
+- SocialCrawl credits: 2 (41 → 39).
+
+### Validation
+
+| Check                                                     | Result                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm format`; `pnpm turbo run build typecheck lint test` | ✅ 48 tasks                                                                           |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`)         | ✅ all packages before the inbox fix; web 25, database 20 and worker 3 again after it |
+| Browser acceptance journey (above)                        | ✅                                                                                    |
+
 ## Next step
 
-What is left of the spec:
-
-1. Spec Phase 10 (final validation): acceptance criteria with evidence, a clean-install run from
-   `.env.example` with Docker, the smoke test and full test suites, and a security check.
+Every spec phase and the Phase 10 follow-ups are done. Nothing from the spec is open.

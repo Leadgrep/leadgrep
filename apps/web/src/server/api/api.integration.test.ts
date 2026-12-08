@@ -434,6 +434,13 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         expect(none.json.pagination.total).toBe(0);
         const invalid = await call(leadsRoute.GET, { ...ws(), path: "/x?minScore=11" });
         expect(invalid.status).toBe(400);
+        // The inbox form sends every field; empty ones ("Any", "All projects") count as unset.
+        const form = await call(leadsRoute.GET, {
+          ...ws(),
+          path: "/x?search=&minScore=7&statuses=&projectId=&sort=score",
+        });
+        expect(form.status).toBe(200);
+        expect(form.json.data.map((l: { id: string }) => l.id)).toEqual([leadId]);
       });
 
       it("changes status and records who did it", async () => {

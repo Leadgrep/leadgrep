@@ -134,14 +134,18 @@ export interface LeadRepository {
   setSuggestedReply(workspaceId: Id, leadId: Id, reply: string): Promise<Lead | null>;
 }
 
+export interface NewLeadEvent {
+  leadId: Id;
+  workspaceId: Id;
+  actorUserId: Id | null;
+  eventType: LeadEventType;
+  metadata?: JsonObject;
+}
+
 export interface LeadEventRepository {
-  record(event: {
-    leadId: Id;
-    workspaceId: Id;
-    actorUserId: Id | null;
-    eventType: LeadEventType;
-    metadata?: JsonObject;
-  }): Promise<LeadEvent>;
+  record(event: NewLeadEvent): Promise<LeadEvent>;
+  /** Records several events in one write (e.g. a "created" event per lead of a run). */
+  recordMany(events: NewLeadEvent[]): Promise<LeadEvent[]>;
   listForLead(workspaceId: Id, leadId: Id): Promise<LeadEvent[]>;
 }
 

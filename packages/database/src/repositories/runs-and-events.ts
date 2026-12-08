@@ -87,6 +87,14 @@ export function createLeadEventRepository(db: DatabaseExecutor): LeadEventReposi
       return row!;
     },
 
+    async recordMany(events) {
+      if (events.length === 0) return [];
+      return db
+        .insert(leadEvents)
+        .values(events.map((event) => ({ ...event, metadata: event.metadata ?? {} })))
+        .returning();
+    },
+
     listForLead(workspaceId, leadId) {
       return db
         .select()

@@ -373,6 +373,18 @@ export function createInMemoryRepositories(
         store.leadEvents.push(created);
         return created;
       },
+      async recordMany(events) {
+        return events.map((event) => {
+          const created: LeadEvent = {
+            id: id(),
+            ...event,
+            metadata: event.metadata ?? {},
+            createdAt: now(),
+          };
+          store.leadEvents.push(created);
+          return created;
+        });
+      },
       async listForLead(workspaceId, leadId) {
         return store.leadEvents.filter((e) => e.workspaceId === workspaceId && e.leadId === leadId);
       },

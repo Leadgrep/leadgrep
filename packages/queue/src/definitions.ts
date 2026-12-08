@@ -9,6 +9,8 @@ export const QUEUE_NAMES = {
   monitorScheduling: "monitor-scheduling",
   /** One job per (monitor run, provider): fetch posts from a provider. */
   providerSearch: "provider-search",
+  // Reserved for splitting the pipeline into stages later. Nothing sends jobs to these yet: the
+  // whole pipeline (search, filter, scoring, storage) runs in one provider-search job.
   postNormalization: "post-normalization",
   intentScoring: "intent-scoring",
   leadEnrichment: "lead-enrichment",

@@ -210,6 +210,17 @@ describe("discovery pipeline", () => {
     );
     expect(events.map((e) => e.type)).toEqual(["leads.discovered", "monitor_run.finished"]);
     expect(events[0]).toMatchObject({ topScore: 9 });
+
+    // Each new lead's history starts with one "created" event, written with the leads.
+    const created = store.leadEvents.filter((event) => event.eventType === "created");
+    expect(created.map((event) => event.leadId).sort()).toEqual(
+      leads.map((lead) => lead.id).sort(),
+    );
+    expect(created.find((event) => event.leadId === leads[0]!.id)).toMatchObject({
+      workspaceId,
+      actorUserId: null,
+      metadata: { monitorId: monitor.id, runId: job.runId, provider: "hackernews", intentScore: 9 },
+    });
   });
 
   it("stores matching posts unscored when no AI scorer is configured", async () => {
@@ -239,6 +250,7 @@ describe("discovery pipeline", () => {
       message: "Enter the AI key again",
     });
     expect(store.leads.size).toBe(0);
+    expect(store.leadEvents).toHaveLength(0);
   });
 
   it("applies the boolean query and searches its positive terms", async () => {
@@ -268,6 +280,8 @@ describe("discovery pipeline", () => {
     expect(outcome).toMatchObject({ status: "succeeded", leadsCreated: 0 });
     expect(store.leads.size).toBe(1);
     expect(store.monitorRuns.get(secondRun.id)?.metadata).toMatchObject({ alreadyKnown: 1 });
+    // Known posts get no second "created" event.
+    expect(store.leadEvents.filter((event) => event.eventType === "created")).toHaveLength(1);
     expect(searchPosts.mock.calls[1]?.[0].since).toEqual(
       new Date(NOW.getTime() - 3_600_000 - 15 * 60_000),
     );
@@ -322,6 +336,9 @@ describe("discovery pipeline", () => {
     // The provider's state (e.g. pages already seen) is shared with backfills.
     expect(request.cursor).toBe("seen-1");
     expect(store.monitorRuns.get(run.id)?.metadata).toMatchObject({ backfillDays: 30 });
+    expect(
+      store.leadEvents.find((event) => event.metadata.runId === run.id)?.metadata,
+    ).toMatchObject({ backfillDays: 30 });
     // The watermark stays at the newest post seen; without new state the cursor is kept.
     expect(store.cursors.get(`${first.monitor.id}:hackernews`)).toMatchObject({
       lastSeenAt: cursorAfterFirstRun?.lastSeenAt,

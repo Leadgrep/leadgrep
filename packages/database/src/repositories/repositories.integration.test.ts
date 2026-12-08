@@ -202,6 +202,51 @@ describe.skipIf(!process.env.DATABASE_URL)("repositories (integration)", () => {
     ).toHaveLength(1);
   });
 
+  it("records several lead events in one write, bound to the lead's workspace", async () => {
+    const tenant = await createTenant("events");
+    const other = await createTenant("events-other");
+    const leads = await repositories.leads.insertMany([
+      newLead(tenant, "e1"),
+      newLead(tenant, "e2"),
+    ]);
+    expect(await repositories.leadEvents.recordMany([])).toEqual([]);
+    const events = await repositories.leadEvents.recordMany(
+      leads.map((lead) => ({
+        leadId: lead.id,
+        workspaceId: tenant.workspace.id,
+        actorUserId: null,
+        eventType: "created" as const,
+        metadata: { provider: "hackernews" },
+      })),
+    );
+    expect(events.map((event) => event.leadId)).toEqual(leads.map((lead) => lead.id));
+    expect(
+      await repositories.leadEvents.listForLead(tenant.workspace.id, leads[0]!.id),
+    ).toMatchObject([
+      { eventType: "created", actorUserId: null, metadata: { provider: "hackernews" } },
+    ]);
+    // The composite foreign key refuses an event filed under another workspace, and the whole
+    // batch is rejected.
+    await expect(
+      repositories.leadEvents.recordMany([
+        {
+          leadId: leads[1]!.id,
+          workspaceId: tenant.workspace.id,
+          actorUserId: null,
+          eventType: "created",
+        },
+        {
+          leadId: leads[1]!.id,
+          workspaceId: other.workspace.id,
+          actorUserId: null,
+          eventType: "created",
+        },
+      ]),
+    ).rejects.toThrow();
+    expect(
+      await repositories.leadEvents.listForLead(tenant.workspace.id, leads[1]!.id),
+    ).toHaveLength(1);
+  });
   it("filters, searches (literally) and sorts the lead inbox", async () => {
     const tenant = await createTenant("inbox");
     await repositories.leads.insertMany([

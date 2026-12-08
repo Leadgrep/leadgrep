@@ -334,6 +334,23 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
 
         const inserted = await deps.unitOfWork.transaction(async (repos) => {
           const created = await repos.leads.insertMany(newLeads);
+          // History starts with discovery. Only leads actually inserted are returned (known posts
+          // are skipped by the insert), so each new lead gets exactly one "created" event.
+          await repos.leadEvents.recordMany(
+            created.map((lead) => ({
+              leadId: lead.id,
+              workspaceId: job.workspaceId,
+              actorUserId: null,
+              eventType: "created" as const,
+              metadata: {
+                monitorId: monitor.id,
+                runId: run.id,
+                provider: provider.id,
+                intentScore: lead.intentScore,
+                ...(backfillDays ? { backfillDays } : {}),
+              },
+            })),
+          );
           await repos.discoveryCursors.upsert(monitor.id, provider.id, {
             // A backfill replaces the cursor only with new state (e.g. pages it saw).
             cursor: backfillDays

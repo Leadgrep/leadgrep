@@ -59,6 +59,7 @@ export {
 export type {
   DiscoveryCursorRepository,
   LeadEventRepository,
+  NewLeadEvent,
   LeadRepository,
   LeadStatistics,
   MonitorListFilters,

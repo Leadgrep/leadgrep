@@ -5,7 +5,13 @@ import {
   MIN_INTENT_SCORE,
 } from "@leadgrep/types";
 import { z } from "zod";
-import { idSchema, paginationSchema, providerIdSchema, queryList } from "./common";
+import {
+  idSchema,
+  ignoringEmptyQueryValues,
+  paginationSchema,
+  providerIdSchema,
+  queryList,
+} from "./common";
 
 export const leadStatusSchema = z.enum(LEAD_STATUSES);
 
@@ -15,8 +21,7 @@ export const updateLeadSchema = z.object({
 
 const scoreSchema = z.coerce.number().int().min(MIN_INTENT_SCORE).max(MAX_INTENT_SCORE);
 
-/** Lead inbox query parameters (parsed from the URL search string). */
-export const leadListQuerySchema = paginationSchema
+const leadListQueryFields = paginationSchema
   .extend({
     search: z.string().trim().max(200).optional(),
     providers: queryList(providerIdSchema),
@@ -35,8 +40,11 @@ export const leadListQuerySchema = paginationSchema
     { message: "minScore must not exceed maxScore", path: ["minScore"] },
   );
 
+/** Lead inbox query parameters (parsed from the URL search string; empty values count as unset). */
+export const leadListQuerySchema = ignoringEmptyQueryValues(leadListQueryFields);
+
 /** What callers send (fields with defaults are optional). */
 export type UpdateLeadInput = z.input<typeof updateLeadSchema>;
 /** Validated, normalized result of parsing `UpdateLeadInput`. */
 export type UpdateLeadData = z.output<typeof updateLeadSchema>;
-export type LeadListQuery = z.infer<typeof leadListQuerySchema>;
+export type LeadListQuery = z.infer<typeof leadListQueryFields>;

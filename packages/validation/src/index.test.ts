@@ -143,6 +143,19 @@ describe("lead schemas", () => {
 
   it("rejects out-of-range scores, page sizes and inverted score ranges", () => {
     expect(leadListQuerySchema.safeParse({ minScore: "11" }).success).toBe(false);
+    // The inbox form sends every field: empty ones ("Any", "All projects") count as unset.
+    expect(
+      leadListQuerySchema.parse({
+        search: "",
+        minScore: "5",
+        statuses: "",
+        projectId: "",
+        monitorId: " ",
+        maxScore: "",
+        sort: "",
+        page: "",
+      }),
+    ).toEqual({ page: 1, pageSize: 25, providers: [], statuses: [], minScore: 5, sort: "newest" });
     expect(leadListQuerySchema.safeParse({ pageSize: "500" }).success).toBe(false);
     expect(leadListQuerySchema.safeParse({ minScore: "8", maxScore: "3" }).success).toBe(false);
   });

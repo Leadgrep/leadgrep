@@ -56,6 +56,24 @@ export const paginationSchema = z.object({
 });
 export type PaginationInput = z.infer<typeof paginationSchema>;
 
+/**
+ * Wraps a query-string schema so empty values count as unset. HTML GET forms send every field,
+ * so "Any" options arrive as `minScore=` or `projectId=`; without this, one empty field would make
+ * the whole query invalid.
+ */
+export const ignoringEmptyQueryValues = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) =>
+      value !== null && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(
+            Object.entries(value).filter(
+              ([, entry]) => !(typeof entry === "string" && entry.trim() === ""),
+            ),
+          )
+        : value,
+    schema,
+  );
+
 /** Accepts `a,b` strings or repeated query values and returns a clean string array. */
 export const queryList = <T extends z.ZodType<unknown, string>>(item: T) =>
   z
