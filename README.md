@@ -62,14 +62,24 @@ docs/           documentation
 
 ## Self-hosting with Docker
 
+From a [release](https://github.com/Leadgrep/leadgrep/releases) (no clone or build; images for
+amd64 and arm64):
+
 ```bash
-cp .env.example .env    # set POSTGRES_PASSWORD, AUTH_SECRET, ENCRYPTION_KEY, APP_URL, an AI key
-                        # and SOCIALCRAWL_API_TOKEN (or add both keys per workspace in the app)
-docker compose up -d --build
+mkdir leadgrep && cd leadgrep
+curl -fsSLO https://github.com/Leadgrep/leadgrep/releases/download/v0.1.0/docker-compose.yml
+curl -fsSL -o .env https://github.com/Leadgrep/leadgrep/releases/download/v0.1.0/env.example
+# edit .env: set POSTGRES_PASSWORD, AUTH_SECRET, ENCRYPTION_KEY, APP_URL, an AI key
+# and SOCIALCRAWL_API_TOKEN (or add both keys per workspace in the app)
+docker compose up -d
 ```
 
+From a clone, `cp .env.example .env`, then `docker compose up -d --build` builds the images from
+source.
+
 Open `APP_URL` (default http://localhost:3000) and create an account. Migrations run automatically.
-See [`docs/deployment.md`](docs/deployment.md) for configuration, HTTPS, upgrades and backups.
+See [`docs/deployment.md`](docs/deployment.md) for configuration, HTTPS, upgrades and backups, and
+[`CHANGELOG.md`](CHANGELOG.md) for what each release contains.
 
 ## Local development
 

@@ -2,22 +2,33 @@
 
 `docker-compose.yml` runs a complete LeadGrep instance:
 
-| Service    | Image                               | Role                                                     |
-| ---------- | ----------------------------------- | -------------------------------------------------------- |
-| `web`      | built from `apps/web/Dockerfile`    | Next.js app and REST API, published on `WEB_PORT` (3000) |
-| `worker`   | built from `apps/worker/Dockerfile` | Scheduling, provider searches, AI scoring                |
-| `migrate`  | same image as `worker`              | Applies database migrations, then exits                  |
-| `postgres` | `postgres:17-alpine`                | Database (not published on the host)                     |
-| `redis`    | `redis:7-alpine`                    | Job queue (not published on the host)                    |
+| Service    | Image                              | Role                                                     |
+| ---------- | ---------------------------------- | -------------------------------------------------------- |
+| `web`      | `ghcr.io/leadgrep/leadgrep-web`    | Next.js app and REST API, published on `WEB_PORT` (3000) |
+| `worker`   | `ghcr.io/leadgrep/leadgrep-worker` | Scheduling, provider searches, AI scoring                |
+| `migrate`  | same image as `worker`             | Applies database migrations, then exits                  |
+| `postgres` | `postgres:17-alpine`               | Database (not published on the host)                     |
+| `redis`    | `redis:7-alpine`                   | Job queue (not published on the host)                    |
 
 Start order: PostgreSQL → `migrate` → `web` and `worker` (once Redis is healthy). Migrations are
 recorded in the database, so running them on every start is safe.
 
+The web and worker images are published for linux/amd64 and linux/arm64 with every
+[release](https://github.com/Leadgrep/leadgrep/releases). `LEADGREP_VERSION` picks the release; it
+defaults to the one the compose file belongs to. With `--build`, Compose builds them from a clone
+instead (`apps/web/Dockerfile`, `apps/worker/Dockerfile`).
+
 ## First start
 
+From a release, only two files are needed:
+
 ```bash
-cp .env.example .env
+mkdir leadgrep && cd leadgrep
+curl -fsSLO https://github.com/Leadgrep/leadgrep/releases/download/v0.1.0/docker-compose.yml
+curl -fsSL -o .env https://github.com/Leadgrep/leadgrep/releases/download/v0.1.0/env.example
 ```
+
+From a clone, `cp .env.example .env` instead.
 
 Set in `.env`:
 
@@ -44,10 +55,13 @@ Compose refuses to start while a required value is missing. It sets `NODE_ENV=pr
 `.env` do not apply.
 
 ```bash
-docker compose up -d --build
+docker compose up -d               # from a clone: docker compose up -d --build
 docker compose ps                  # all services healthy, migrate "Exited (0)"
 docker compose logs -f web worker
 ```
+
+When building unreleased code from a clone, set `LEADGREP_VERSION=dev` in `.env`, so the local
+images do not take the name of a published release.
 
 Open `APP_URL` and create an account; the onboarding flow creates the first workspace.
 
@@ -61,14 +75,40 @@ are then marked `Secure` automatically. The proxy must pass the original `Host` 
 `WEB_PORT` is published on all interfaces. When the reverse proxy runs on the same machine, bind it
 to localhost only by changing the port mapping to `"127.0.0.1:${WEB_PORT:-3000}:3000"`.
 
+A minimal [Caddy](https://caddyserver.com) setup, which also gets and renews the certificate:
+
+```text
+# /etc/caddy/Caddyfile
+leads.example.com {
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+with `APP_URL=https://leads.example.com` in `.env`. Browsers copy text to the clipboard
+automatically only on HTTPS (or localhost). Over plain HTTP, "Copy reply" selects the draft for
+Ctrl+C instead.
+
 ## Upgrading
+
+Read the release's entry in [`CHANGELOG.md`](../CHANGELOG.md) and take a backup first (see below):
+migrations only go forward, so going back to an older release means restoring that backup.
+
+From a release, set `LEADGREP_VERSION` in `.env` to the new version (or download the new release's
+`docker-compose.yml`), then:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+From a clone:
 
 ```bash
 git pull
 docker compose up -d --build
 ```
 
-The images are rebuilt, `migrate` applies new migrations, then `web` and `worker` restart. The
+`migrate` applies new migrations, then `web` and `worker` restart. The
 worker gets 60 seconds to finish running jobs. A job cut off by the restart is picked up again by
 the new worker; if that happens repeatedly, its run is marked failed in the monitor's run history.
 
@@ -78,8 +118,19 @@ All state lives in two volumes: `postgres-data` (everything that matters) and `r
 queue, which can be rebuilt). Back up PostgreSQL with:
 
 ```bash
-docker compose exec -T postgres pg_dump -U leadgrep leadgrep > leadgrep-$(date +%F).sql
+docker compose exec -T postgres pg_dump --clean --if-exists -U leadgrep leadgrep > leadgrep-$(date +%F).sql
 ```
+
+Restore one (it replaces the current data, also on a new server after a first start):
+
+```bash
+docker compose stop web worker
+docker compose exec -T postgres psql -U leadgrep -d leadgrep -q -v ON_ERROR_STOP=1 --single-transaction < leadgrep-2026-12-08.sql > /dev/null
+docker compose up -d
+```
+
+The restore runs in one transaction: if it fails, nothing changes. Restore into the same release
+the backup came from or a newer one; `migrate` then brings it up to date.
 
 Keep `ENCRYPTION_KEY` with the backup: stored provider credentials cannot be decrypted without it.
 Changing it means re-entering those credentials.
@@ -99,8 +150,11 @@ Both images define Docker health checks:
 - The web image is the Next.js standalone server; the worker image holds production dependencies
   only (`pnpm deploy --prod`).
 
-Build an image on its own with `docker build -f apps/web/Dockerfile -t leadgrep-web .` (or
-`apps/worker/Dockerfile`).
+- Published images carry OCI labels (source, version, revision, license). They are built by
+  `.github/workflows/release.yml` from the tagged commit; see [`releasing.md`](releasing.md).
+
+Build an image on its own with `docker build -f apps/web/Dockerfile -t ghcr.io/leadgrep/leadgrep-web:dev .`
+(or `apps/worker/Dockerfile`).
 
 ## Stopping and removing
 

@@ -1,6 +1,6 @@
 {
   "name": "@leadgrep/web",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "LeadGrep web application (Next.js App Router): dashboard, lead inbox and REST API.",
   "license": "AGPL-3.0-only",

@@ -1,6 +1,6 @@
 {
   "name": "@leadgrep/env",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Validated environment configuration for LeadGrep web and worker.",
   "license": "AGPL-3.0-only",
   "type": "module",

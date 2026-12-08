@@ -1,6 +1,6 @@
 {
   "name": "@leadgrep/validation",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Zod schemas for validating LeadGrep inputs.",
   "license": "AGPL-3.0-only",
   "type": "module",

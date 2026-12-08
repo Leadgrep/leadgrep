@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # The release workflow runs these checks on the tagged commit before publishing anything.
+  workflow_call:
 
 # A newer push to the same branch or pull request cancels the run in progress.
 concurrency:
@@ -104,7 +106,8 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
-          tags: leadgrep-web
+          # The names docker-compose.yml uses; the smoke test selects the "ci" tag.
+          tags: ghcr.io/leadgrep/leadgrep-web:ci
           load: true
           push: false
           cache-from: type=gha,scope=web
@@ -114,11 +117,13 @@ jobs:
         with:
           context: .
           file: apps/worker/Dockerfile
-          tags: leadgrep-worker
+          tags: ghcr.io/leadgrep/leadgrep-worker:ci
           load: true
           push: false
           cache-from: type=gha,scope=worker
           cache-to: type=gha,scope=worker,mode=max
-      - run: docker image ls "leadgrep-*"
+      - run: docker image ls "ghcr.io/leadgrep/*"
       - name: Smoke test with docker-compose.yml
         run: bash infra/scripts/docker-smoke-test.sh
+        env:
+          LEADGREP_VERSION: ci

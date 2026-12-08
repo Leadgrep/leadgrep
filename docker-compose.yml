@@ -1,10 +1,19 @@
 # Self-hosted LeadGrep: web app, worker, PostgreSQL and Redis.
 #
-#   cp .env.example .env      # then set the values marked "required for docker compose"
+# From a release (no clone needed): put this file and .env.example from the GitHub release in a
+# folder, then
+#   cp .env.example .env      # set the values marked "required for docker compose"
+#   docker compose up -d      # pulls ghcr.io/leadgrep/leadgrep-{web,worker}:${LEADGREP_VERSION}
+#
+# From a clone (builds the images from source):
 #   docker compose up -d --build
+#   Set LEADGREP_VERSION=dev in .env when building unreleased code, so the local images do not
+#   take the name of a published release.
+#
 #   docker compose logs -f web worker
 #   docker compose down       # stop (data kept); add -v to delete the data
 #
+# LEADGREP_VERSION picks the release; the default below is the release this file belongs to.
 # Migrations run automatically (the one-off "migrate" service) before the web app and worker start.
 # PostgreSQL and Redis are not published on the host; only the web app is.
 # For local development use docker-compose.dev.yml and `pnpm dev` instead.
@@ -34,8 +43,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    image: leadgrep-web
-    pull_policy: build
+    image: ghcr.io/leadgrep/leadgrep-web:${LEADGREP_VERSION:-0.1.0}
     restart: unless-stopped
     environment: *app-environment
     ports:
@@ -50,8 +58,7 @@ services:
     build:
       context: .
       dockerfile: apps/worker/Dockerfile
-    image: leadgrep-worker
-    pull_policy: build
+    image: ghcr.io/leadgrep/leadgrep-worker:${LEADGREP_VERSION:-0.1.0}
     restart: unless-stopped
     environment:
       <<: *app-environment
@@ -66,8 +73,7 @@ services:
 
   # Applies pending database migrations, then exits. Safe to run on every start.
   migrate:
-    image: leadgrep-worker
-    pull_policy: build
+    image: ghcr.io/leadgrep/leadgrep-worker:${LEADGREP_VERSION:-0.1.0}
     build:
       context: .
       dockerfile: apps/worker/Dockerfile

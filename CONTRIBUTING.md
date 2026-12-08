@@ -20,3 +20,5 @@ See [`docs/development.md`](docs/development.md).
 - Add tests alongside features; run `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
   (and `pnpm test:integration` when touching the database, queues or API) before opening a PR. CI runs
   the same checks plus the Docker images; see [`docs/development.md`](docs/development.md#continuous-integration).
+- Note user-facing changes under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md). Releases are
+  made by maintainers as described in [`docs/releasing.md`](docs/releasing.md).

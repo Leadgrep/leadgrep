@@ -1,6 +1,6 @@
 {
   "name": "@leadgrep/queue",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "BullMQ queue definitions, job payloads and scheduling for LeadGrep.",
   "license": "AGPL-3.0-only",
   "type": "module",

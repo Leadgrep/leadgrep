@@ -1,6 +1,6 @@
 {
   "name": "@leadgrep/providers",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Social/web source provider contracts, registry and adapters.",
   "license": "AGPL-3.0-only",
   "type": "module",

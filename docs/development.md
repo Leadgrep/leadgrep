@@ -150,7 +150,10 @@ pinned to commit SHAs; Dependabot (`.github/dependabot.yml`) proposes updates we
 Run the smoke test locally after building the images:
 
 ```bash
-docker build -f apps/web/Dockerfile -t leadgrep-web .
-docker build -f apps/worker/Dockerfile -t leadgrep-worker .
-bash infra/scripts/docker-smoke-test.sh   # separate "leadgrep-smoke" project, port 3080, ignores .env
+docker build -f apps/web/Dockerfile -t ghcr.io/leadgrep/leadgrep-web:ci .
+docker build -f apps/worker/Dockerfile -t ghcr.io/leadgrep/leadgrep-worker:ci .
+LEADGREP_VERSION=ci bash infra/scripts/docker-smoke-test.sh   # "leadgrep-smoke" project, port 3080, ignores .env
 ```
+
+Releases are built and published by `.github/workflows/release.yml`; see
+[`releasing.md`](releasing.md).

@@ -979,6 +979,53 @@ Built from the working tree with newly generated secrets; a throwaway test accou
 | Integration tests (`LEADGREP_REQUIRE_SERVICES=1`)         | ✅ all packages before the inbox fix; web 25, database 20 and worker 3 again after it |
 | Browser acceptance journey (above)                        | ✅                                                                                    |
 
+## Release v0.1.0 (prepared; tags pushed by the maintainer)
+
+User decisions (2026-12-08): publish the images to GHCR on a tag; amd64 and arm64; `docker-compose.yml`
+pins the release version; the `@leadgrep/*` packages are versioned but not published to npm yet.
+
+### Completed
+
+- **Version 0.1.0** in every `package.json` (root included).
+  - `infra/scripts/set-version.mjs` sets a new version everywhere.
+  - `infra/scripts/release-check.mjs` checks a tag against the packages, the compose default and
+    `CHANGELOG.md`, and extracts the release notes. Shared code is in `release-lib.mjs`.
+- **`CHANGELOG.md`** (Keep a Changelog) with the 0.1.0 entry.
+- **`docker-compose.yml` pulls the release images**:
+  - `ghcr.io/leadgrep/leadgrep-{web,worker}:${LEADGREP_VERSION:-0.1.0}`;
+  - `pull_policy: build` removed, `build:` kept for `--build` from a clone;
+  - `LEADGREP_VERSION` added to `.env.example`.
+- **CI**: `ci.yml` is also callable by the release workflow. Its images are tagged
+  `ghcr.io/leadgrep/leadgrep-*:ci`, and the smoke test takes `LEADGREP_VERSION`.
+- **`.github/workflows/release.yml`** on `v*.*.*` tags: verify → CI → native amd64/arm64 builds
+  pushed by digest → multi-platform images (`X.Y.Z`, `X.Y`, `latest` except prereleases, OCI
+  labels and annotations) → GitHub release with the changelog notes, `docker-compose.yml` and
+  `env.example`. New actions pinned to commit SHAs looked up with `git ls-remote`.
+- **Docs**:
+  - README and `docs/deployment.md`: install from a release, upgrades with `LEADGREP_VERSION`, a
+    Caddy HTTPS example, a backup and restore procedure;
+  - new `docs/releasing.md`;
+  - `docs/development.md` and `CONTRIBUTING.md` updated.
+
+### Validation
+
+| Check                                                                                                                                      | Result |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `release-check.mjs`: `v0.1.0`, `v0.1.0-rc.1` pass; `v0.2.0`, `0.1.0`, `v0.1` and a mismatched `package.json` fail                          | ✅     |
+| `actionlint` (both workflows, with shellcheck)                                                                                             | ✅     |
+| Both images built with the `:ci` tags; smoke test with `LEADGREP_VERSION=ci`                                                               | ✅     |
+| Compose file alone in an empty folder (no clone): `config`, `up -d --wait`, all healthy                                                    | ✅     |
+| Backup and restore as documented: sign up → `pg_dump --clean --if-exists` → `down -v` → new instance (sign-in 401) → restore → sign-in 200 | ✅     |
+
+Not yet run: the release workflow itself (GitHub Actions on a tag) and the multi-platform images.
+These are checked with `v0.1.0-rc.1` (see "Next step").
+
 ## Next step
 
-Every spec phase and the Phase 10 follow-ups are done. Nothing from the spec is open.
+Every spec phase and the Phase 10 follow-ups are done. To publish v0.1.0 (`docs/releasing.md`):
+
+1. Commit and push `main`, and wait for CI.
+2. Push the tag `v0.1.0-rc.1`, and wait for the Release workflow.
+3. Make the two GHCR packages public (first release only).
+4. Install the candidate from its release assets and check both architectures.
+5. Push the tag `v0.1.0`.

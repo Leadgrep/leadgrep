@@ -2,10 +2,12 @@
 # Starts docker-compose.yml from already-built images and checks that the instance works:
 # migrations ran, web and worker are healthy, pages render, and sign-up reaches the database.
 #
-#   docker build -f apps/web/Dockerfile -t leadgrep-web .
-#   docker build -f apps/worker/Dockerfile -t leadgrep-worker .
-#   bash infra/scripts/docker-smoke-test.sh
+#   docker build -f apps/web/Dockerfile -t ghcr.io/leadgrep/leadgrep-web:ci .
+#   docker build -f apps/worker/Dockerfile -t ghcr.io/leadgrep/leadgrep-worker:ci .
+#   LEADGREP_VERSION=ci bash infra/scripts/docker-smoke-test.sh
 #
+# LEADGREP_VERSION selects the image tag (default: the release docker-compose.yml names, which
+# Compose pulls when it is not present locally).
 # It runs as a separate Compose project ("leadgrep-smoke") with generated secrets and no AI or
 # provider keys, ignores the repository's .env, and removes its containers and volumes on exit.
 set -euo pipefail
@@ -25,6 +27,7 @@ AUTH_SECRET=$(openssl rand -base64 32)
 ENCRYPTION_KEY=$(openssl rand -base64 32)
 APP_URL=${APP_URL}
 WEB_PORT=${WEB_PORT}
+LEADGREP_VERSION=${LEADGREP_VERSION:-}
 EOF
 
 compose() {
