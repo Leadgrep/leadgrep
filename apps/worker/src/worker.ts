@@ -70,6 +70,7 @@ export interface StartWorkerOptions {
         | "TWEX_API_KEY"
         | "REDDIT_API_KEY"
         | "SOCIALCRAWL_API_TOKEN"
+        | "FIRECRAWL_API_KEY"
       >
     >;
   logger: Logger;

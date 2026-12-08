@@ -13,6 +13,8 @@ export interface ProviderEnvironment {
   REDDIT_API_KEY?: string;
   /** SocialCrawl key (LinkedIn). */
   SOCIALCRAWL_API_TOKEN?: string;
+  /** Firecrawl key (open web). */
+  FIRECRAWL_API_KEY?: string;
 }
 
 /** The X search service and key the server's environment selects, if any. */
@@ -39,11 +41,15 @@ export function createServerProviderCredentials(
   const x = serverXService(env);
   const redditKey = env.REDDIT_API_KEY?.trim();
   const linkedInKey = env.SOCIALCRAWL_API_TOKEN?.trim();
+  const firecrawlKey = env.FIRECRAWL_API_KEY?.trim();
   const credentials: Partial<Record<ProviderId, ProviderCredentials>> = {
     x: x ? { apiKey: x.apiKey, configuration: { service: x.service } } : undefined,
     reddit: redditKey ? { apiKey: redditKey, configuration: { service: "redditapis" } } : undefined,
     linkedin: linkedInKey
       ? { apiKey: linkedInKey, configuration: { service: "socialcrawl" } }
+      : undefined,
+    firecrawl: firecrawlKey
+      ? { apiKey: firecrawlKey, configuration: { content: "pages" } }
       : undefined,
   };
   return (providerId) => credentials[providerId];

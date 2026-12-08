@@ -248,6 +248,18 @@ describe("monitors", () => {
     });
     expect(updated.matchKeywords).toEqual(["CRM"]);
   });
+
+  it("stores websites as bare hostnames and rejects invalid ones", async () => {
+    const { service, monitor } = await setup();
+    expect(monitor.domains).toEqual([]);
+    const updated = await service.updateMonitor(workspaceId, monitor.id, {
+      domains: ["https://www.IndieHackers.com/forum", "indiehackers.com", "quora.com"],
+    });
+    expect(updated.domains).toEqual(["indiehackers.com", "quora.com"]);
+    await expect(
+      service.updateMonitor(workspaceId, monitor.id, { domains: ["not a site"] }),
+    ).rejects.toThrow(/Enter websites like example.com/);
+  });
 });
 
 describe("scheduling and dispatch", () => {

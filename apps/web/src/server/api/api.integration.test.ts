@@ -316,12 +316,14 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           name: "CRM",
           keywords: ["crm alternative"],
           matchKeywords: ["crm"],
+          domains: ["https://www.IndieHackers.com/forum"],
           platforms: ["hackernews"],
           isActive: false,
         },
       });
       expect(created.status).toBe(201);
       expect(created.json.data.matchKeywords).toEqual(["crm"]);
+      expect(created.json.data.domains).toEqual(["indiehackers.com"]);
       monitorId = created.json.data.id;
       const params = { workspaceId: workspaceA, monitorId };
 
@@ -342,6 +344,10 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         monitorId,
         trigger: "manual",
       });
+      // API clients that always send a JSON content type may leave the body empty.
+      expect(
+        (await call(runRoute.POST, { cookie: ada, method: "POST", params, body: "" })).status,
+      ).toBe(202);
 
       const backfill = await call(runRoute.POST, {
         cookie: ada,
@@ -771,12 +777,19 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           requiresCredentials: true,
           connection: expect.objectContaining({ connected: false, serverConfigured: false }),
         }),
+        expect.objectContaining({
+          id: "firecrawl",
+          displayName: "Open web",
+          requiresCredentials: true,
+          connection: expect.objectContaining({ connected: false, serverConfigured: false }),
+        }),
       ]);
 
       // A key in the server's environment is reported, never returned.
       const serverKey = "twitterapi-server-SECRET-key";
       const redditServerKey = "redditapis-server-SECRET-key";
       const linkedInServerKey = "socialcrawl-server-SECRET-key";
+      const firecrawlServerKey = "fc-server-SECRET-key";
       setContainerForTesting(
         createServerContainer({
           ...containerOptions,
@@ -784,6 +797,7 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
             TWITTER_API_KEY: serverKey,
             REDDIT_API_KEY: redditServerKey,
             SOCIALCRAWL_API_TOKEN: linkedInServerKey,
+            FIRECRAWL_API_KEY: firecrawlServerKey,
           },
         }),
       );
@@ -814,6 +828,12 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         });
         expect(JSON.stringify(withServerKey.json)).not.toContain(redditServerKey);
         expect(JSON.stringify(withServerKey.json)).not.toContain(linkedInServerKey);
+        expect(connection("firecrawl")).toMatchObject({
+          connected: false,
+          serverConfigured: true,
+          serverConfiguration: { content: "pages" },
+        });
+        expect(JSON.stringify(withServerKey.json)).not.toContain(firecrawlServerKey);
       } finally {
         setContainerForTesting(container);
       }

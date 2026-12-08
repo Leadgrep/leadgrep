@@ -4,6 +4,27 @@ import { idSchema, nullableText, providerIdSchema, stringList } from "./common";
 
 const keywordList = stringList({ maxItems: 50, maxLength: 100 });
 
+const HOSTNAME = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/** Websites as bare hostnames: `https://www.Example.com/forum` → `example.com`. */
+export const domainListSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .max(300)
+      .transform((value) =>
+        value
+          .toLowerCase()
+          .replace(/^[a-z]+:\/\//, "")
+          .replace(/[/?#:].*$/, "")
+          .replace(/^www\./, ""),
+      )
+      .pipe(z.string().regex(HOSTNAME, "Enter websites like example.com")),
+  )
+  .transform((domains) => [...new Set(domains)])
+  .pipe(z.array(z.string()).max(20, "List at most 20 websites"));
+
 export const pollingIntervalSchema = z.literal(POLLING_INTERVALS_MINUTES, {
   error: `Polling interval must be one of: ${POLLING_INTERVALS_MINUTES.join(", ")} minutes`,
 });
@@ -20,6 +41,7 @@ const monitorFields = {
   keywords: keywordList,
   excludedKeywords: keywordList,
   matchKeywords: keywordList,
+  domains: domainListSchema,
   booleanQuery: nullableText(500),
   platforms: platformsSchema,
   pollingIntervalMinutes: pollingIntervalSchema,
@@ -37,6 +59,7 @@ export const createMonitorSchema = z
     keywords: monitorFields.keywords.default([]),
     excludedKeywords: monitorFields.excludedKeywords.default([]),
     matchKeywords: monitorFields.matchKeywords.default([]),
+    domains: monitorFields.domains.default([]),
     booleanQuery: monitorFields.booleanQuery.default(null),
     pollingIntervalMinutes: monitorFields.pollingIntervalMinutes.default(60),
     isActive: monitorFields.isActive.default(true),

@@ -45,6 +45,7 @@ export function MonitorForm({
       name: String(form.get("name") ?? ""),
       keywords: toList(form.get("keywords")),
       matchKeywords: toList(form.get("matchKeywords")),
+      domains: toList(form.get("domains")),
       excludedKeywords: toList(form.get("excludedKeywords")),
       booleanQuery: textOrNull(form.get("booleanQuery")),
       platforms: form.getAll("platforms").map(String),
@@ -156,6 +157,19 @@ export function MonitorForm({
           maxLength={500}
           defaultValue={monitor?.booleanQuery ?? ""}
           className="font-mono"
+        />
+      </Field>
+      <Field
+        label="Websites (optional, open web only)"
+        htmlFor={fieldId("domains")}
+        errors={fields.domains}
+        hint="The open web source searches only these sites, e.g. indiehackers.com or community.hubspot.com. Empty: the whole web, except social networks with their own source. One per line."
+      >
+        <Textarea
+          id={fieldId("domains")}
+          name="domains"
+          rows={2}
+          defaultValue={monitor?.domains.join("\n")}
         />
       </Field>
       <fieldset className="space-y-2">

@@ -1,7 +1,7 @@
 /**
  * @leadgrep/providers — source provider contracts, registry, errors and HTTP helpers.
  * Adapters: Hacker News, LinkedIn (via SocialCrawl), Reddit (via redditapis.com), X (via twitterapi.io,
- * SocialData or TwexAPI) and the labelled mock provider.
+ * SocialData or TwexAPI), the open web (via Firecrawl) and the labelled mock provider.
  */
 export type {
   LeadGrepProvider,
@@ -83,6 +83,43 @@ export {
   type RedditServiceId,
   type RedditTimeWindow,
 } from "./adapters/reddit/service";
+export {
+  createFirecrawlProvider,
+  decodeSeenPages,
+  encodeSeenPages,
+  FIRECRAWL_CONTENT_MODES,
+  FIRECRAWL_EXCLUDED_DOMAINS,
+  markdownToText,
+  pagePublishedAt,
+  toSearchDomains,
+  webPageToPost,
+  type FirecrawlContentMode,
+  type FirecrawlProviderOptions,
+} from "./adapters/firecrawl/provider";
+export {
+  explainFirecrawlStatus,
+  FIRECRAWL_API_BASE,
+  remainingCredits,
+  scrapePage,
+  searchWeb,
+  timeFilterFor,
+  toWebQuery,
+  type ScrapedPage,
+  type WebResult,
+} from "./adapters/firecrawl/api";
+export {
+  createRobotsChecker,
+  isAllowedByRobots,
+  parseRobots,
+  type RobotsVerdict,
+} from "./adapters/firecrawl/robots";
+export {
+  isOnDomain,
+  normalizeWebUrl,
+  pageKey,
+  resolveResultUrl,
+  siteOf,
+} from "./adapters/firecrawl/urls";
 export {
   createServiceHttp,
   type ExplainStatus,

@@ -628,10 +628,58 @@ for buyers of a product within a small credit budget.
   ends some relevance walks early. Most posts were vendors and consultants, as expected on
   LinkedIn; Gemini's scoring separated the few real buyers.
 
+## Spec Phase 4: the open web through Firecrawl (done)
+
+Spec Phase 4 section E: web search, result normalization, selected URL scraping, page enrichment,
+configurable queries and domains, respecting access restrictions. This completes spec Phase 4.
+
+### Completed
+
+- `firecrawl` provider ("Open web", beta) in `packages/providers/src/adapters/firecrawl/`:
+  - search: one exact-phrase Firecrawl search per keyword (up to 5, 10 results each) over the past
+    day/week/month, or a backfill's date range;
+  - selection: URL cleanup, de-duplication, the monitor's websites or the default exclusions
+    (social networks with their own source, YouTube), pages seen by earlier runs skipped (cursor);
+  - scraping: up to 10 new pages per run, 2 at a time, only where robots.txt allows, basic proxy;
+    snippet fallback with the reason in metadata; "snippets only" connection setting;
+  - enrichment: page text, publish date, author, site name and language from meta tags;
+  - Google redirect links resolved for free while Google answers with a redirect, never past its
+    bot check;
+  - errors: a failed search skips its keyword; bad key or no credits fail at once; unexpected
+    responses are not retried.
+- Monitor field `domains` ("Websites", migration `0003_monitor_domains`), validated to bare
+  hostnames (`https://www.Example.com/x` → `example.com`, at most 20) and passed to providers as
+  `ProviderSearchRequest.domains`.
+- Backfills now receive the monitor's cursor and store a new one when the provider returns it (no
+  built-in provider pages with it), so a backfill and later runs share the pages already read.
+- Server key `FIRECRAWL_API_KEY` (env, compose, worker); lead source shown as "Open web
+  (site) via Firecrawl"; home page lists the open web as available.
+- Fix: `POST …/run` accepts an empty body sent with a JSON content type (it returned 400 since the
+  backfill option was added; the web UI was not affected).
+
+### Validation results (2026-12-08)
+
+| Check                                             | Result                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| format, lint, typecheck, build                    | ✅                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Unit tests                                        | ✅ 25 new for Firecrawl (query, time filter, URLs, redirect links and bot check, robots.txt, page mapping, selection, seen pages, websites, snippets mode, page cap, stale pages, backfill, partial and total failures, key check, server key); core: websites passed, backfill cursor; validation of websites                                                                                                                                |
+| Integration tests (`LEADGREP_REQUIRE_SERVICES=1`) | ✅ web API: websites normalized, Open web listed, server key reported but never returned, empty run body accepted; database and worker suites pass with the new column                                                                                                                                                                                                                                                                        |
+| Live (`LEADGREP_LIVE_TESTS=1`)                    | ✅ key accepted, made-up key rejected; search returns normalized pages (no Google, Reddit or LinkedIn links); one result page read                                                                                                                                                                                                                                                                                                            |
+| End to end, demo account                          | ✅ Project "AI CRM (demo)". "Open web: CRM buyers" (whole web): first run, 30-day backfill and a monitoring run read 12 new pages, 4 leads (score 3) and 8 low intent; the monitoring run skipped every page already seen. "Open web: CRM questions in communities" (6 websites): 4 Quora questions (robots.txt disallows reading: snippets), top score 7; reply drafted. About 58 credits in all, tests and probes included (1,400 → 1,342). |
+
+### Notes
+
+- In the last 30 days the open web outside social networks holds few fresh buyer posts: whole-web
+  results for buying phrases were mostly vendor articles and other listening tools quoting them.
+  The source is most useful limited to forums and communities, or for longer windows.
+- Google's date filter keeps only pages it can date, so a 30-day search of community sites returns
+  few results.
+- Google answered its redirect links with a bot check after a few requests in a row; those results
+  were dropped, as designed.
+- Both demo monitors are paused. "Run now" or "Backfill N days" on their pages runs them again.
+
 ## Next step
 
 What is left of the spec:
 
-1. Spec Phase 4: the remaining provider (Firecrawl, open web); needs the user's key to validate
-   against the real API.
-2. Rest of spec Phase 9 (documentation review) and spec Phase 10 (final validation).
+1. Rest of spec Phase 9 (documentation review) and spec Phase 10 (final validation).

@@ -1,3 +1,4 @@
+import { createFirecrawlProvider } from "../adapters/firecrawl/provider";
 import { createHackerNewsProvider } from "../adapters/hackernews";
 import { createLinkedInProvider } from "../adapters/linkedin/provider";
 import { createMockProvider } from "../adapters/mock";
@@ -19,7 +20,8 @@ export function createBuiltinProviderRegistry(
     .register(createHackerNewsProvider({ fetch: options.fetch }))
     .register(createLinkedInProvider({ fetch: options.fetch }))
     .register(createRedditProvider({ fetch: options.fetch }))
-    .register(createXProvider({ fetch: options.fetch }));
+    .register(createXProvider({ fetch: options.fetch }))
+    .register(createFirecrawlProvider({ fetch: options.fetch }));
   if (options.enableMock) registry.register(createMockProvider());
   return registry;
 }

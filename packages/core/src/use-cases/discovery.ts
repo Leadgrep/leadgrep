@@ -256,10 +256,10 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
           keywords,
           booleanQuery: monitor.booleanQuery ?? undefined,
           excludedKeywords,
+          domains: monitor.domains,
           since,
-          ...(backfillDays
-            ? { mode: "backfill" as const }
-            : { cursor: cursor?.cursor ?? undefined }),
+          ...(backfillDays ? { mode: "backfill" as const } : {}),
+          cursor: cursor?.cursor ?? undefined,
           limit: options.maxPostsPerRun,
           credentials,
         });
@@ -336,8 +336,10 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
         const inserted = await deps.unitOfWork.transaction(async (repos) => {
           const created = await repos.leads.insertMany(newLeads);
           await repos.discoveryCursors.upsert(monitor.id, provider.id, {
-            // A backfill does not replace the incremental run's provider cursor.
-            cursor: backfillDays ? (cursor?.cursor ?? null) : (result.nextCursor ?? null),
+            // A backfill replaces the cursor only with new state (e.g. pages it saw).
+            cursor: backfillDays
+              ? (result.nextCursor ?? cursor?.cursor ?? null)
+              : (result.nextCursor ?? null),
             lastSeenAt: latestPublished(result, cursor?.lastSeenAt ?? since),
           });
           await repos.monitorRuns.update(job.workspaceId, run.id, {

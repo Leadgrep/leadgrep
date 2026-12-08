@@ -56,6 +56,17 @@
   `javascript:` and `data:` URLs.
 - `redactSecrets` strips keys, tokens, passwords and authorization values before logging.
 
+## Open web pages (Firecrawl)
+
+- Pages are read through Firecrawl only: LeadGrep's own requests to other sites are limited to
+  `https://<host>/robots.txt` and Google's redirect links (`google.com/goto`, read without
+  following). Neither carries a key, cookie or user data.
+- Result URLs must be public `http(s)` names: IP addresses, `localhost` and private-use suffixes
+  (`.local`, `.internal`, …) are dropped before anything is fetched.
+- A page is read only when its site's robots.txt allows robots (an unreachable robots.txt counts
+  as "no"), with Firecrawl's basic proxy, never its stealth proxies. When Google answers a redirect
+  link with its bot check, the run stops asking Google. Otherwise the lead keeps the search snippet.
+
 ## AI scoring and prompt injection
 
 - Posts are sent to the model as JSON-encoded data with synthetic ids (`p1`, `p2`…), so post text

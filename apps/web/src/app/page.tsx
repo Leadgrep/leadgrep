@@ -66,7 +66,7 @@ const SOURCES = [
   { name: "Reddit", available: true },
   { name: "X", available: true },
   { name: "LinkedIn", available: true },
-  { name: "The open web", available: false },
+  { name: "The open web", available: true },
 ];
 
 export default function HomePage() {

@@ -55,6 +55,11 @@ export interface ProviderSearchRequest {
   /** Provider-agnostic boolean query, if the monitor defines one. */
   booleanQuery?: string;
   excludedKeywords?: string[];
+  /**
+   * Websites (bare hostnames, e.g. `indiehackers.com`) to limit an open-web search to. Providers
+   * that search one platform ignore it.
+   */
+  domains?: string[];
   /** Only return items published after this instant (incremental sync). */
   since?: Date;
   /**
@@ -63,7 +68,10 @@ export interface ProviderSearchRequest {
    * Default `incremental`: the newest posts since `since`.
    */
   mode?: "incremental" | "backfill";
-  /** Opaque provider cursor from a previous page/run. */
+  /**
+   * Opaque provider state returned as `nextCursor` by the monitor's previous run (e.g. pages
+   * already seen). Also passed to backfills.
+   */
   cursor?: string;
   limit?: number;
   credentials?: ProviderCredentials;
@@ -72,7 +80,7 @@ export interface ProviderSearchRequest {
 
 export interface ProviderSearchResult {
   posts: NormalizedPost[];
-  /** Cursor for the next page, if more results are available. */
+  /** State for the monitor's next run (stored as its cursor); omit to keep the current one on a backfill. */
   nextCursor?: string;
   /** Newest publish time seen, persisted as the incremental-sync watermark. */
   latestPublishedAt?: Date;

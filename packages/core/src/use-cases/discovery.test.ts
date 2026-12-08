@@ -80,6 +80,7 @@ async function setup(
   monitorInput: {
     keywords?: string[];
     matchKeywords?: string[];
+    domains?: string[];
     booleanQuery?: string;
     excludedKeywords?: string[];
   } = {},
@@ -95,6 +96,7 @@ async function setup(
     name: "CRM",
     keywords: monitorInput.keywords ?? ["crm alternative"],
     matchKeywords: monitorInput.matchKeywords,
+    domains: monitorInput.domains,
     booleanQuery: monitorInput.booleanQuery,
     excludedKeywords: monitorInput.excludedKeywords ?? ["hiring"],
     platforms: ["hackernews"],
@@ -290,37 +292,53 @@ describe("discovery pipeline", () => {
     expect([...store.leads.values()].map((l) => l.externalId).sort()).toEqual(["1", "2"]);
   });
 
+  it("passes the monitor's websites to the provider", async () => {
+    const { service, job } = await setup({ domains: ["indiehackers.com"] });
+    await service.runProviderSearch(job);
+    expect(searchPosts.mock.calls[0]?.[0].domains).toEqual(["indiehackers.com"]);
+  });
+
   it("backfills a window once without moving the incremental cursor back", async () => {
-    searchPosts.mockResolvedValueOnce({ posts: [post("1", "crm alternative?", 1)] });
+    searchPosts.mockResolvedValueOnce({
+      posts: [post("1", "crm alternative?", 1)],
+      nextCursor: "seen-1",
+    });
     const first = await setup();
     await first.service.runProviderSearch(first.job);
     const cursorAfterFirstRun = store.cursors.get(`${first.monitor.id}:hackernews`);
 
-    searchPosts.mockResolvedValueOnce({
-      posts: [post("2", "any crm alternative", 24 * 20)],
-      nextCursor: "provider-cursor",
-    });
-    const backfillRun = await repositories.monitorRuns.create({
-      monitorId: first.monitor.id,
-      workspaceId,
-      provider: "hackernews",
-    });
-    const outcome = await first.service.runProviderSearch({
-      ...first.job,
-      runId: backfillRun.id,
-      backfillDays: 30,
-    });
+    const backfill = async () => {
+      const run = await repositories.monitorRuns.create({
+        monitorId: first.monitor.id,
+        workspaceId,
+        provider: "hackernews",
+      });
+      const outcome = await first.service.runProviderSearch({
+        ...first.job,
+        runId: run.id,
+        backfillDays: 30,
+      });
+      return { run, outcome };
+    };
+
+    searchPosts.mockResolvedValueOnce({ posts: [post("2", "any crm alternative", 24 * 20)] });
+    const { run, outcome } = await backfill();
     expect(outcome).toMatchObject({ status: "succeeded", leadsCreated: 1 });
     const request = searchPosts.mock.calls[1]![0];
     expect(request.since).toEqual(new Date(NOW.getTime() - 30 * 24 * 3_600_000));
     expect(request.mode).toBe("backfill");
-    expect(request.cursor).toBeUndefined();
-    expect(store.monitorRuns.get(backfillRun.id)?.metadata).toMatchObject({ backfillDays: 30 });
-    // The watermark stays at the newest post seen; a backfill never stores its paging cursor.
+    // The provider's state (e.g. pages already seen) is shared with backfills.
+    expect(request.cursor).toBe("seen-1");
+    expect(store.monitorRuns.get(run.id)?.metadata).toMatchObject({ backfillDays: 30 });
+    // The watermark stays at the newest post seen; without new state the cursor is kept.
     expect(store.cursors.get(`${first.monitor.id}:hackernews`)).toMatchObject({
       lastSeenAt: cursorAfterFirstRun?.lastSeenAt,
-      cursor: null,
+      cursor: "seen-1",
     });
+
+    searchPosts.mockResolvedValueOnce({ posts: [], nextCursor: "seen-2" });
+    await backfill();
+    expect(store.cursors.get(`${first.monitor.id}:hackernews`)?.cursor).toBe("seen-2");
   });
 
   it("re-throws transient errors before the final attempt without storing anything", async () => {

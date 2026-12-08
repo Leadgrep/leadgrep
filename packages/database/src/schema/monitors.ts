@@ -34,6 +34,8 @@ export const monitors = pgTable(
     keywords: textArray("keywords"),
     excludedKeywords: textArray("excluded_keywords"),
     matchKeywords: textArray("match_keywords"),
+    /** Websites an open-web search is limited to. */
+    domains: textArray("domains"),
     booleanQuery: text("boolean_query"),
     /** Provider ids (open-ended, validated by the provider registry). */
     platforms: textArray("platforms"),

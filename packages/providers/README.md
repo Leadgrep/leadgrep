@@ -8,9 +8,45 @@ Source provider contracts, registry, errors, HTTP helper and adapters.
 | `linkedin`   | experimental | LinkedIn posts through a third-party API: [SocialCrawl](https://www.socialcrawl.dev/docs/linkedin) (paid per page).    |
 | `reddit`     | experimental | Reddit posts through a third-party API: [redditapis.com](https://docs.redditapis.com) (paid, $0.0015 per search call). |
 | `x`          | experimental | X (Twitter) through a search service the user picks: twitterapi.io, SocialData or TwexAPI (paid).                      |
+| `firecrawl`  | beta         | The open web: [Firecrawl](https://docs.firecrawl.dev) search, then new pages read in full (paid per credit).           |
 | `mock`       | dev          | Fake posts labelled `[MOCK DATA]`, example.com links. Only with `ENABLE_MOCK_PROVIDER=true`.                           |
 
-A Firecrawl (open web) adapter comes in a later phase.
+### The open web through Firecrawl
+
+`adapters/firecrawl/`: `api.ts` (Firecrawl calls, query and time filter), `provider.ts` (search →
+select → read → lead), `robots.ts` (robots.txt, RFC 9309) and `urls.ts` (URL cleanup, Google
+redirect links).
+
+- Endpoints from Firecrawl's docs (https://docs.firecrawl.dev/llms.txt): `POST /v2/search`
+  (`sources: ["web"]`, `tbs`, `includeDomains`/`excludeDomains`; 2 credits per 10 results),
+  `POST /v2/scrape` (`formats: ["markdown"]`, `onlyMainContent`, `proxy: "basic"`; 1 credit per
+  page) and `GET /v2/team/credit-usage` for the key check. `Authorization: Bearer <key>`. The free
+  plan has 1,000 credits a month.
+- **Search**: one exact-phrase search per keyword (up to 5, 10 results each), minus up to 5
+  excluded words: `"crm alternative" -jobs`. Monitoring runs search the past day, week or month
+  (the narrowest reaching back to `since`, never under a day since search engines index late); a
+  backfill searches its date range (`cdr:1,cd_min:…,cd_max:…`).
+- **Websites**: a monitor's `domains` become `includeDomains`. Without them, social networks with
+  their own source or that Firecrawl cannot read (Reddit, LinkedIn, X, Facebook, Instagram, TikTok)
+  and YouTube are excluded.
+- **Selected scraping**: results are cleaned (tracking parameters, fragments), de-duplicated and
+  compared with the pages the monitor already saw (kept in its cursor, up to 400). Up to 10 new
+  pages per run are read, 2 at a time, when the site's robots.txt allows; the rest keep their
+  search snippet (`metadata.content: "snippet"`, `snippetReason`). Connection setting "Page
+  content: snippets only" skips reading.
+- **Enrichment**: page markdown becomes plain text (links keep their words; 6,000 characters),
+  with the page's publish date (`article:published_time`, `publishedTime`, …), author, site name
+  and language when its meta tags give them. Pages dated more than 3 days before the window are
+  dropped (old pages search engines re-dated). Web pages rarely carry dates or authors.
+- Firecrawl sometimes returns Google redirect links (`google.com/goto?url=…`). They are resolved by
+  reading Google's redirect without following it, for free. When Google answers with its bot check
+  instead, the run stops asking and drops those results: LeadGrep does not work around bot checks.
+- Cost cap: 5 searches and 10 pages per run, 20 credits at most. A failed search skips its keyword
+  (the run fails only when all do, or at once on a bad key or no credits), so a retried job does not
+  pay again for the searches that worked. Failed page reads fall back to the snippet.
+- The incremental watermark is the search time (pages have no reliable dates); the cursor of seen
+  pages keeps later runs and backfills from paying for the same page twice.
+- Server key: `FIRECRAWL_API_KEY`.
 
 ### LinkedIn through a third-party API
 

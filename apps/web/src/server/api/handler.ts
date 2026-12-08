@@ -119,12 +119,17 @@ export function workspaceRoute<P extends Params & { workspaceId: string }>(
 }
 
 /** Reads a JSON request body (max 64 KB). */
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(
+  request: Request,
+  options: { optional?: boolean } = {},
+): Promise<unknown> {
   const type = request.headers.get("content-type") ?? "";
+  const text = await request.text();
+  // An optional body may be left out, with or without a content type.
+  if (options.optional && !text.trim()) return undefined;
   if (!type.toLowerCase().startsWith("application/json")) {
     throw new ApiError(415, "unsupported_media_type", "Send the request body as application/json");
   }
-  const text = await request.text();
   if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
     throw new ApiError(413, "payload_too_large", "The request body is too large");
   }

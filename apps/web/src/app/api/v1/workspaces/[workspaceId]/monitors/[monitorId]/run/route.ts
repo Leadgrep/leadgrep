@@ -10,7 +10,7 @@ import { ok, pathId, readJson, workspaceRoute } from "@/server/api/handler";
 export const POST = workspaceRoute<{ workspaceId: string; monitorId: string }>(
   "monitors:run",
   async ({ request, params, workspaceId, container }) => {
-    const input = request.headers.get("content-type") ? await readJson(request) : {};
+    const input = (await readJson(request, { optional: true })) ?? {};
     return ok(
       await container.monitors.runMonitorNow(
         workspaceId,

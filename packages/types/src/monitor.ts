@@ -19,6 +19,8 @@ export interface Monitor {
    * specific phrases, keep every result that mentions the category.
    */
   matchKeywords: string[];
+  /** Websites an open-web search is limited to (bare hostnames); empty: the whole web. */
+  domains: string[];
   booleanQuery: string | null;
   /** Provider ids this monitor searches. */
   platforms: ProviderId[];

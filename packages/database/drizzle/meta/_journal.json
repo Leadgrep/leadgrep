@@ -22,6 +22,13 @@
       "when": 1796682811040,
       "tag": "0002_monitor_match_keywords",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796690365544,
+      "tag": "0003_monitor_domains",
+      "breakpoints": true
     }
   ]
 }

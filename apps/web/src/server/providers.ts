@@ -72,7 +72,10 @@ export function leadSource(
   container: ServerContainer,
   lead: { provider: string; metadata: Record<string, unknown> },
 ): string {
-  const name = providerName(container, lead.provider);
+  const provider = providerName(container, lead.provider);
+  // Web pages name their site: "Open web (indiehackers.com) via Firecrawl".
+  const domain = lead.metadata.domain;
+  const name = typeof domain === "string" && domain ? `${provider} (${domain})` : provider;
   const via = lead.metadata.via;
   return typeof via === "string" && via ? `${name} via ${via}` : name;
 }
