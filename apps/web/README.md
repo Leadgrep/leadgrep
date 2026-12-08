@@ -33,22 +33,23 @@ set of checks.
 All endpoints are under `/api/v1` and need a session cookie. Responses are `{ "data": ... }`
 (lists add `"pagination"`); errors are `{ "error": { "code", "message", "fields"? } }`.
 
-| Endpoint                                                 | Methods                        |
-| -------------------------------------------------------- | ------------------------------ |
-| `/me`, `/system`                                         | GET                            |
-| `/workspaces`                                            | GET, POST                      |
-| `/workspaces/:id`                                        | GET, PATCH                     |
-| `/workspaces/:id/stats?timezone=`                        | GET                            |
-| `/workspaces/:id/projects[/:projectId]`                  | GET, POST / GET, PATCH, DELETE |
-| `/workspaces/:id/monitors[/:monitorId]`                  | GET, POST / GET, PATCH, DELETE |
-| `/workspaces/:id/monitors/:monitorId/{pause,resume,run}` | POST                           |
-| `/workspaces/:id/monitors/:monitorId/runs`               | GET                            |
-| `/workspaces/:id/leads[/:leadId]`                        | GET / GET, PATCH (status)      |
-| `/workspaces/:id/leads/:leadId/events`                   | GET                            |
-| `/workspaces/:id/leads/:leadId/generate-reply`           | POST (AI reply draft)          |
-| `/workspaces/:id/ai`                                     | GET, PUT, DELETE (AI key)      |
-| `/workspaces/:id/providers`                              | GET                            |
-| `/workspaces/:id/providers/:providerId/credentials`      | PUT, DELETE                    |
-| `/workspaces/:id/providers/:providerId/validate`         | POST                           |
+| Endpoint                                                 | Methods                                         |
+| -------------------------------------------------------- | ----------------------------------------------- |
+| `/me`, `/system`                                         | GET                                             |
+| `/workspaces`                                            | GET, POST                                       |
+| `/workspaces/:id`                                        | GET, PATCH                                      |
+| `/workspaces/:id/stats?timezone=`                        | GET                                             |
+| `/workspaces/:id/projects[/:projectId]`                  | GET, POST / GET, PATCH, DELETE                  |
+| `/workspaces/:id/monitors[/:monitorId]`                  | GET, POST / GET, PATCH, DELETE                  |
+| `/workspaces/:id/monitors/:monitorId/{pause,resume,run}` | POST (`run`: optional `{"backfillDays": 1–30}`) |
+| `/workspaces/:id/monitors/:monitorId/runs`               | GET                                             |
+| `/workspaces/:id/leads[/:leadId]`                        | GET / GET, PATCH (status)                       |
+| `/workspaces/:id/leads/:leadId/events`                   | GET                                             |
+| `/workspaces/:id/leads/:leadId/generate-reply`           | POST (AI reply draft)                           |
+| `/workspaces/:id/ai`                                     | GET, PUT, DELETE (AI key)                       |
+| `/workspaces/:id/providers`                              | GET                                             |
+| `/workspaces/:id/providers/:providerId/credentials`      | PUT, DELETE                                     |
+| `/workspaces/:id/providers/:providerId/validate`         | POST                                            |
 
-Writes must come from `APP_URL`'s origin and are rate limited per user; see `docs/security.md`.
+`:providerId` is a provider id or the shared account id `socialcrawl` (one key for every
+SocialCrawl source). Writes must come from `APP_URL`'s origin and are rate limited per user; see `docs/security.md`.

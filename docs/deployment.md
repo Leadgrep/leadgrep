@@ -21,14 +21,16 @@ cp .env.example .env
 
 Set in `.env`:
 
-| Variable                                           | Notes                                                                                                               |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`                                | Required. Letters and digits only (it is part of a connection URL).                                                 |
-| `AUTH_SECRET`                                      | Required. At least 32 characters.                                                                                   |
-| `ENCRYPTION_KEY`                                   | Required. 32 random bytes, base64. Encrypts provider credentials; keep a copy, see below.                           |
-| `APP_URL`                                          | The address users open, e.g. `https://leads.example.com`. Defaults to `http://localhost:3000`.                      |
-| `AI_PROVIDER`, `GEMINI_API_KEY` / `OPENAI_API_KEY` | Optional server-wide key. Workspaces can also add their own in Settings; without either, posts are stored unscored. |
-| `WEB_PORT`                                         | Optional host port for the web app (default 3000).                                                                  |
+| Variable                                           | Notes                                                                                                                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                | Required. Letters and digits only (it is part of a connection URL).                                                                                                                   |
+| `AUTH_SECRET`                                      | Required. At least 32 characters.                                                                                                                                                     |
+| `ENCRYPTION_KEY`                                   | Required. 32 random bytes, base64. Encrypts provider credentials; keep a copy, see below.                                                                                             |
+| `APP_URL`                                          | The address users open, e.g. `https://leads.example.com`. Defaults to `http://localhost:3000`.                                                                                        |
+| `AI_PROVIDER`, `GEMINI_API_KEY` / `OPENAI_API_KEY` | Optional server-wide key. Workspaces can also add their own in Settings; without either, posts are stored unscored.                                                                   |
+| `SOCIALCRAWL_API_TOKEN`                            | Optional server-wide key for every paid source (LinkedIn, X, Reddit, Threads, Bluesky, Quora, Stack Overflow). Workspaces can save their own under Providers. Hacker News needs none. |
+| `TWEX_API_KEY`, `REDDIT_API_KEY`                   | Optional standalone keys for X and Reddit. Used when `TWITTER_API_PROVIDER=twexapi` / `REDDIT_API_PROVIDER=redditapis`, or when there is no SocialCrawl key.                          |
+| `WEB_PORT`                                         | Optional host port for the web app (default 3000).                                                                                                                                    |
 
 Generate secrets with:
 

@@ -6,10 +6,20 @@
 describing problems your product solves, scores their buying intent with AI, and collects
 qualified opportunities in a single lead inbox.
 
-> **Status: early development.** Discovery on Hacker News and, with one SocialCrawl key, LinkedIn,
-> X, Reddit, Threads, Bluesky, Quora and Stack Overflow (X and Reddit can also use their own
-> services), AI scoring and reply drafts (Gemini or OpenAI), the web app and Docker deployment work today. See
+> **Status: early development.** Discovery on eight sources, AI scoring and reply drafts (Gemini or
+> OpenAI), the web app and Docker deployment work today. See
 > [`docs/implementation-status.md`](docs/implementation-status.md).
+
+## Sources
+
+| Source                                                       | How                                                 | Key                                      |
+| ------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------- |
+| Hacker News                                                  | Official Algolia search API                         | None                                     |
+| LinkedIn, X, Reddit, Threads, Bluesky, Quora, Stack Overflow | [SocialCrawl](https://www.socialcrawl.dev), one key | `SOCIALCRAWL_API_TOKEN` or per workspace |
+
+SocialCrawl is paid per call (new accounts get 100 free credits). X can also run on a TwexAPI key and
+Reddit on a redditapis.com key instead. Keys are stored encrypted and never sent to the browser.
+LeadGrep never posts on your behalf: it drafts replies for you to edit and post yourself.
 
 ## Self-hosted vs. managed cloud
 
@@ -32,8 +42,8 @@ shadcn/ui · PostgreSQL + Drizzle ORM · Redis + BullMQ · Better Auth · Zod ·
 
 ```text
 apps/
-  web/          Next.js app — dashboard, lead inbox, REST API
-  worker/       BullMQ background worker
+  web/          Next.js app: dashboard, lead inbox, settings, REST API
+  worker/       BullMQ background worker: scheduling, provider searches, AI scoring
 packages/
   config/       shared tsconfig + ESLint presets
   types/        shared domain types
@@ -43,17 +53,18 @@ packages/
   database/     Drizzle schema, migrations, repositories
   auth/         authentication + workspace authorization
   core/         framework-agnostic business logic
-  providers/    source provider contracts + adapters
-  ai/           AI provider abstraction + intent scoring
+  providers/    source provider contracts + adapters (Hacker News, SocialCrawl, …)
+  ai/           AI provider abstraction, intent scoring, reply drafts
   queue/        BullMQ queues and job definitions
-infra/          Docker, scripts, monitoring
+infra/          scripts (Docker smoke test); Dockerfiles live in apps/*
 docs/           documentation
 ```
 
 ## Self-hosting with Docker
 
 ```bash
-cp .env.example .env    # set POSTGRES_PASSWORD, AUTH_SECRET, ENCRYPTION_KEY, APP_URL and an AI key
+cp .env.example .env    # set POSTGRES_PASSWORD, AUTH_SECRET, ENCRYPTION_KEY, APP_URL, an AI key
+                        # and SOCIALCRAWL_API_TOKEN (or add both keys per workspace in the app)
 docker compose up -d --build
 ```
 
@@ -62,7 +73,7 @@ See [`docs/deployment.md`](docs/deployment.md) for configuration, HTTPS, upgrade
 
 ## Local development
 
-Requirements: Node.js 24+ (see `.nvmrc`), pnpm 10, Docker (for PostgreSQL and Redis).
+Requirements: Node.js 24+ (`.nvmrc` pins 26), pnpm 10, Docker (for PostgreSQL and Redis).
 
 ```bash
 cp .env.example .env          # then set AUTH_SECRET and ENCRYPTION_KEY

@@ -1,7 +1,5 @@
 # Security
 
-> Covers what is implemented so far; extended as the API and worker are built.
-
 ## Provider credentials
 
 - Encrypted with **AES-256-GCM** (`@leadgrep/security`, `createCredentialCipher`) using the
@@ -13,7 +11,8 @@
 - **Fail-safe:** a missing or malformed key throws `EncryptionKeyError`. There is no plaintext
   fallback. Tampered or foreign ciphertext throws a generic `DecryptionError`.
 - Credentials are stored only in `provider_credentials.encrypted_*` columns and are never returned
-  to the browser (`ProviderConnectionSummary` carries no secret material).
+  to the browser (`ProviderConnectionSummary` carries no secret material). They are decrypted only
+  on the server: by the worker for searches and by the web server for "Test connection".
 - Back up `ENCRYPTION_KEY` separately from the database. Without it, stored credentials cannot be recovered.
 - Installation-wide keys from the environment (`SOCIALCRAWL_API_TOKEN`, `TWEX_API_KEY`,
   `REDDIT_API_KEY`) are used only by the worker when a workspace has not stored its own. The web app only
@@ -61,8 +60,9 @@
 - One SocialCrawl key serves several providers. It is stored like any provider credential:
   encrypted with AES-256-GCM, bound to its workspace and the account id `socialcrawl`, never
   returned to the browser or written to logs.
-- Only the worker decrypts it, when a provider without its own key searches. It is sent only to
-  `https://www.socialcrawl.dev`, in the `x-api-key` header, never in a URL.
+- It is decrypted only on the server: by the worker when a provider without its own key searches,
+  and by the web server for "Test connection". It is sent only to `https://www.socialcrawl.dev`, in
+  the `x-api-key` header, never in a URL.
 - Links in results are checked per platform (e.g. `threads.com/@user/post/…`, questions on
   `www.quora.com` only) or rebuilt from ids. Posts without a valid link are dropped.
 

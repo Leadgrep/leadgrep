@@ -25,17 +25,18 @@ cloud repository can pin package versions without any change to this repository.
 ## Dependency layering
 
 ```text
-types
-  ├── validation ──┐
-  ├── security     ├── core
-  ├── database     │
-  │      └── auth (database, security)
-  ├── providers
-  ├── ai
-  └── queue
-env (standalone: zod only)
+types            (no @leadgrep dependencies)
+env              (standalone: zod only)
+validation   → types
+security     → types
+ai           → types
+providers    → types, security
+core         → types, validation
+database     → types, core        (implements core's repository ports)
+queue        → types, core        (implements core's queue port)
+auth         → types, database
 
-apps/web    → auth, core, database, env, queue, security, types, validation
+apps/web    → ai, auth, core, database, env, providers, queue, security, types, validation
 apps/worker → ai, core, database, env, providers, queue, security, types
 ```
 

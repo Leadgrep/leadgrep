@@ -95,9 +95,8 @@ curl http://127.0.0.1:3001/health      # 200 {"status":"ok","checks":{"database"
 ```
 
 The worker registers two BullMQ job schedulers on start (idempotent): a monitor-scheduling tick every 60s
-and an hourly stale-run cleanup. It processes the `monitor-scheduling` and `maintenance` queues.
-It processes three queues: `monitor-scheduling` (tick + dispatch), `provider-search` (the discovery
-pipeline) and `maintenance`. Built-in providers: **Hacker News** (no key needed) and, with one
+and an hourly stale-run cleanup. It processes three queues: `monitor-scheduling` (tick + dispatch),
+`provider-search` (the discovery pipeline) and `maintenance`. Built-in providers: **Hacker News** (no key needed) and, with one
 **SocialCrawl** key (`SOCIALCRAWL_API_TOKEN`, or saved once under Providers), **LinkedIn**, **X**,
 **Reddit**, **Threads**, **Bluesky**, **Quora** and **Stack Overflow**. X can also use TwexAPI and
 Reddit redditapis.com as standalone alternatives: SocialCrawl stays
@@ -110,7 +109,9 @@ a monitor's keywords are stored as **unscored** leads and the worker logs a warn
 `ENABLE_MOCK_PROVIDER=true` registers the `mock` provider, which generates fake posts labelled
 `[MOCK DATA]` for offline development. The worker refuses to start with it when `NODE_ENV=production`.
 
-Live tests against the real Hacker News and AI APIs are opt-in:
+Live tests against the real services are opt-in. Hacker News needs no key; the AI, SocialCrawl,
+TwexAPI and redditapis.com tests run only for the keys set in `.env`, and the paid ones spend a few
+credits (SocialCrawl: about 25 for all of its tests):
 
 ```bash
 LEADGREP_LIVE_TESTS=1 pnpm test:integration
@@ -143,7 +144,7 @@ Integration tests skip themselves when `DATABASE_URL`, `REDIS_URL` or `ENCRYPTIO
 | `docker`      | Builds both images (layer cache in GitHub Actions), then `infra/scripts/docker-smoke-test.sh` starts `docker-compose.yml` and checks health, pages, the `/w` redirect and sign-up |
 
 No repository secrets are used, so CI runs the same for pull requests from forks. The live tests
-(`LEADGREP_LIVE_TESTS=1`, real Hacker News and AI APIs) are not part of CI. Third-party actions are
+(`LEADGREP_LIVE_TESTS=1`, real Hacker News, AI and paid provider APIs) are not part of CI. Third-party actions are
 pinned to commit SHAs; Dependabot (`.github/dependabot.yml`) proposes updates weekly.
 
 Run the smoke test locally after building the images:

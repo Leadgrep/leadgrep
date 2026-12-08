@@ -14,6 +14,12 @@ Source provider contracts, registry, errors, HTTP helper and adapters.
 | `stackoverflow` | experimental | Stack Overflow questions through SocialCrawl (1 credit per keyword and run, up to 30).            |
 | `mock`          | dev          | Fake posts labelled `[MOCK DATA]`, example.com links. Only with `ENABLE_MOCK_PROVIDER=true`.      |
 
+### Hacker News
+
+`adapters/hackernews.ts` searches the free Algolia API (`GET https://hn.algolia.com/api/v1/search_by_date`,
+`tags=(story,comment)`), one query per keyword (multi-word keywords as an exact phrase) (up to 10 per run, 100 hits each), with
+`created_at_i` after `since`. Links point to `news.ycombinator.com`. No key, no cost.
+
 ### SocialCrawl: one key for every paid source
 
 [SocialCrawl](https://www.socialcrawl.dev) searches many platforms with one key, so a workspace
@@ -163,9 +169,12 @@ them now fail with a message asking to remove or replace them.
   credits and rejected queries fail at once with a message naming the service.
 - Server keys: `SOCIALCRAWL_API_TOKEN` by default; `TWEX_API_KEY` when
   `TWITTER_API_PROVIDER=twexapi` or when no SocialCrawl key is set.
-  `createServerProviderCredentials(env)` offers it to every workspace without its own key.
-  `createBuiltinProviderRegistry({ enableMock })` returns the registry the worker uses.
 
+## Building blocks
+
+- `createServerProviderCredentials(env)` maps the server's keys to providers and offers them to every
+  workspace without its own key. `createBuiltinProviderRegistry({ enableMock })` returns the registry
+  the web app and the worker use.
 - `LeadGrepProvider`: the `SocialProvider` contract plus UI metadata (credential/config fields, setup steps).
 - `ProviderRegistry`: `register` / `replace` / `get` / `find` / `list`, plus `registerAccount` /
   `findAccount` / `listAccounts` for shared keys; implements the core `ProviderLookup` port.

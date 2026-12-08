@@ -6,16 +6,18 @@ queue, provider and AI packages implement the ports; apps wire them together.
 
 ## Services
 
-| Factory                           | Responsibilities                                                                                    |
-| --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `createWorkspaceService`          | create (unique slug from name, owner membership), get, update                                       |
-| `createProjectService`            | CRUD, workspace-scoped                                                                              |
-| `createMonitorService`            | CRUD, pause / resume, run now (queued, de-duplicated), run history; validates project and platforms |
-| `createLeadService`               | inbox (filters, search, sort, pagination), lead history, status change + event (transactional)      |
-| `createStatisticsService`         | dashboard metrics; "today" in the user's time zone; zero-filled 1–10 score distribution             |
-| `createProviderCredentialService` | connect (encrypt, AAD-bound), validate, disconnect, list summaries — never returns secrets          |
-| `createCredentialResolver`        | server-side decryption for workers, with optional deployment-wide fallback                          |
-| `createSchedulingService`         | enqueue due monitors, dispatch one provider-search job per platform, fail stale runs                |
+| Factory                           | Responsibilities                                                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `createWorkspaceService`          | create (unique slug from name, owner membership), get, update                                                                              |
+| `createProjectService`            | CRUD, workspace-scoped                                                                                                                     |
+| `createMonitorService`            | CRUD, pause / resume, run now (queued, de-duplicated), run history; validates project and platforms                                        |
+| `createLeadService`               | inbox (filters, search, sort, pagination), lead history, status change + event (transactional), AI reply draft                             |
+| `createStatisticsService`         | dashboard metrics; "today" in the user's time zone; zero-filled 1–10 score distribution                                                    |
+| `createProviderCredentialService` | connect (encrypt, AAD-bound), validate, disconnect, list summaries for providers and shared accounts (SocialCrawl) — never returns secrets |
+| `createCredentialResolver`        | server-side decryption: the provider's own key, else its shared account's, else the deployment's                                           |
+| `createWorkspaceAIService`        | a workspace's own AI key: verify, store encrypted, remove; picks it over the server's key                                                  |
+| `createSchedulingService`         | enqueue due monitors, dispatch one provider-search job per platform, backfills, fail stale runs                                            |
+| `createDiscoveryService`          | one (run, provider) job: search, filter, skip known, AI scoring, store leads and cursor in one transaction                                 |
 
 Every service takes explicit dependencies, so the same logic runs in the web app, the worker and other
 distributions:

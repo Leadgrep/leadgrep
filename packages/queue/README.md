@@ -5,8 +5,9 @@ BullMQ queue definitions, job payload schemas, de-duplication and job schedulers
 
 ## Queues
 
-All keys use the `leadgrep` prefix: `monitor-scheduling`, `provider-search`, `post-normalization`,
-`intent-scoring`, `lead-enrichment`, `maintenance`.
+All keys use the `leadgrep` prefix. In use: `monitor-scheduling`, `provider-search` (the whole
+discovery pipeline, scoring included) and `maintenance`. `post-normalization`, `intent-scoring` and
+`lead-enrichment` are defined for later splitting of the pipeline; nothing uses them yet.
 
 Defaults for every job: 3 attempts, exponential backoff from 5s, completed jobs kept 1 day (max 1,000),
 failed jobs 7 days (max 5,000).

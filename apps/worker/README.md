@@ -20,6 +20,9 @@ pnpm --filter @leadgrep/worker start   # run dist/index.js
 - `GET /health` on `WORKER_HEALTH_PORT` (default 3001): 200 when PostgreSQL and Redis answer, 503 otherwise.
 - Graceful shutdown on SIGINT/SIGTERM: active jobs finish, then connections close (forced after 30s).
 
-Providers: Hacker News (built in), plus the labelled mock with `ENABLE_MOCK_PROVIDER=true`
-(development only, refused in production). AI scoring is enabled when the key for `AI_PROVIDER` is
-set; otherwise matching posts are stored unscored.
+Providers: Hacker News (no key), and LinkedIn, X, Reddit, Threads, Bluesky, Quora and Stack Overflow
+with a SocialCrawl key (`SOCIALCRAWL_API_TOKEN`, or a workspace's own key); X and Reddit can also use
+TwexAPI or redditapis.com (`TWITTER_API_PROVIDER`, `REDDIT_API_PROVIDER`). The labelled mock is
+added with `ENABLE_MOCK_PROVIDER=true` (development only, refused in production). AI scoring uses
+the workspace's AI key, else the server's `AI_PROVIDER` key; without either, matching posts are
+stored unscored.

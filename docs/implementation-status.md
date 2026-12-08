@@ -790,8 +790,60 @@ SocialCrawl credits (new key, 100): probes 12, live tests 23, demo backfill 19; 
 - Validation: format; build, typecheck, lint and test; integration for web, database and worker.
   No live calls, no credits used.
 
+## Spec Phase 9, part 2: documentation review (done)
+
+The rest of spec **Phase 9** ("Quality and documentation"); part 1 (CI) is above. Every document
+outside this status log was checked against the code: package manifests, routes, schema, env schema,
+compose file, scheduler intervals, auth settings and provider adapters.
+
+### Completed
+
+- **`README.md`:** new "Sources" table (Hacker News free; seven sources on one SocialCrawl key;
+  TwexAPI and redditapis.com as standalone options); `SOCIALCRAWL_API_TOKEN` in the Docker quick
+  start; accurate layout (`infra/` holds only the smoke test, the Dockerfiles are in `apps/*`).
+- **`docs/architecture.md`:** "overview only" note removed. The pipeline is now described as it
+  runs; the old one listed an enrichment step that does not exist. Added scheduling, key resolution
+  and reply drafts.
+- **`docs/package-architecture.md`:** the dependency graph was wrong (e.g. `core` does not depend
+  on `security` or `database`, `auth` does not use `security`, `web` uses `ai` and `providers`).
+  Replaced with the dependencies from each `package.json`.
+- **`docs/deployment.md`:** provider keys added to the `.env` table (`SOCIALCRAWL_API_TOKEN`, the
+  standalone X and Reddit keys).
+- **`docs/development.md`:** a duplicated, contradictory sentence about the worker's queues
+  removed; live tests now say which keys they use and that the paid ones spend credits.
+- **`docs/security.md`:** corrected "only the worker decrypts" the SocialCrawl key (the web server
+  also decrypts keys for "Test connection"); the "implemented so far" note removed.
+- **`docs/database.md`:** `monitors` and `provider_credentials` descriptions match the schema.
+- **App READMEs:** the worker's provider list was still "Hacker News"; the web API table documents
+  `backfillDays` (1–30) and the `socialcrawl` account id.
+- **Package READMEs:**
+  - `core`: adds the discovery and workspace AI services, reply drafts and shared accounts.
+  - `queue`: marks `post-normalization`, `intent-scoring` and `lead-enrichment` as defined but
+    unused.
+  - `providers`: adds a Hacker News section and a "Building blocks" heading for the registry and
+    contracts list, which had ended up inside the X section.
+  - `validation`: says which "websites" it means.
+
+### Validation
+
+| Check                                                                | Result                                      |
+| -------------------------------------------------------------------- | ------------------------------------------- |
+| `prettier --check .`                                                 | ✅                                          |
+| No Firecrawl / twitterapi.io / SocialData references outside history | ✅ (one dated note in the providers README) |
+| REST API table vs. `apps/web/src/app/api/v1/**/route.ts`             | ✅ 21 route files, all listed               |
+| Dependency graph vs. `package.json` files                            | ✅                                          |
+
+Docs only: no code changed, so no build or tests were needed.
+
+### Notes
+
+- Three queues (`post-normalization`, `intent-scoring`, `lead-enrichment`) are defined but unused.
+  They are harmless, but could be removed if the pipeline is never split.
+- `infra/docker` and `infra/monitoring` are empty placeholder folders (`.gitkeep`).
+
 ## Next step
 
 What is left of the spec:
 
-1. Rest of spec Phase 9 (documentation review) and spec Phase 10 (final validation).
+1. Spec Phase 10 (final validation): acceptance criteria with evidence, a clean-install run from
+   `.env.example` with Docker, the smoke test and full test suites, and a security check.
