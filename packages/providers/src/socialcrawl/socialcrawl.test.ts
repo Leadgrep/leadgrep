@@ -518,7 +518,7 @@ describe("one SocialCrawl key", () => {
     expect(await account.validateCredentials({ apiKey: " " })).toMatchObject({ valid: false });
   });
 
-  it("offers SOCIALCRAWL_API_TOKEN to every SocialCrawl source; X- and Reddit-only keys win", () => {
+  it("offers SOCIALCRAWL_API_TOKEN to every SocialCrawl source, X and Reddit by default", () => {
     const socialCrawl = { apiKey: "sc", configuration: { service: "socialcrawl" } };
     const lookup = createServerProviderCredentials({ SOCIALCRAWL_API_TOKEN: " sc " });
     for (const id of [
@@ -540,9 +540,37 @@ describe("one SocialCrawl key", () => {
       TWITTER_API_KEY: "tw",
       REDDIT_API_KEY: "rd",
     });
-    expect(mixed("x")).toEqual({ apiKey: "tw", configuration: { service: "twitterapi" } });
-    expect(mixed("reddit")).toEqual({ apiKey: "rd", configuration: { service: "redditapis" } });
+    // Standalone keys stay available but SocialCrawl is the default…
+    expect(mixed("x")).toEqual(socialCrawl);
+    expect(mixed("reddit")).toEqual(socialCrawl);
     expect(mixed("threads")).toEqual(socialCrawl);
+    // …unless a *_PROVIDER variable picks them, or there is no SocialCrawl key.
+    const picked = createServerProviderCredentials({
+      SOCIALCRAWL_API_TOKEN: "sc",
+      TWITTER_API_PROVIDER: "twexapi",
+      TWEX_API_KEY: "tx",
+      REDDIT_API_PROVIDER: "redditapis",
+      REDDIT_API_KEY: "rd",
+    });
+    expect(picked("x")).toEqual({ apiKey: "tx", configuration: { service: "twexapi" } });
+    expect(picked("reddit")).toEqual({ apiKey: "rd", configuration: { service: "redditapis" } });
+    const standalone = createServerProviderCredentials({
+      TWEX_API_KEY: "tx",
+      REDDIT_API_KEY: "rd",
+    });
+    expect(standalone("x")).toEqual({ apiKey: "tx", configuration: { service: "twexapi" } });
+    expect(standalone("reddit")).toEqual({
+      apiKey: "rd",
+      configuration: { service: "redditapis" },
+    });
+    expect(standalone("threads")).toBeUndefined();
+    // A picked service without its key gives no server key (never another service's key).
+    expect(
+      createServerProviderCredentials({
+        SOCIALCRAWL_API_TOKEN: "sc",
+        REDDIT_API_PROVIDER: "redditapis",
+      })("reddit"),
+    ).toBeUndefined();
     expect(
       serverXService({
         SOCIALCRAWL_API_TOKEN: "sc",

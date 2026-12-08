@@ -100,8 +100,8 @@ It processes three queues: `monitor-scheduling` (tick + dispatch), `provider-sea
 pipeline) and `maintenance`. Built-in providers: **Hacker News** (no key needed) and, with one
 **SocialCrawl** key (`SOCIALCRAWL_API_TOKEN`, or saved once under Providers), **LinkedIn**, **X**,
 **Reddit**, **Threads**, **Bluesky**, **Quora** and **Stack Overflow**. X can also use twitterapi.io,
-SocialData or TwexAPI, and Reddit redditapis.com (`REDDIT_API_KEY`); a key of their own wins over
-SocialCrawl.
+SocialData or TwexAPI, and Reddit redditapis.com, as standalone alternatives: SocialCrawl stays
+the default, and `TWITTER_API_PROVIDER` / `REDDIT_API_PROVIDER` pick another service.
 
 AI scoring uses `AI_PROVIDER` (`gemini` or `openai`) with `GEMINI_API_KEY` / `OPENAI_API_KEY` and an
 optional `AI_MODEL` (defaults: `gemini-flash-latest`, `gpt-5.4-mini`). Without a key, posts that match

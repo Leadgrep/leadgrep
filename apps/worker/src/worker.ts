@@ -68,6 +68,7 @@ export interface StartWorkerOptions {
         | "TWITTER_API_KEY"
         | "SOCIALDATA_API_KEY"
         | "TWEX_API_KEY"
+        | "REDDIT_API_PROVIDER"
         | "REDDIT_API_KEY"
         | "SOCIALCRAWL_API_TOKEN"
       >

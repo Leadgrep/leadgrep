@@ -813,15 +813,16 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
           (withServerKey.json.data as { id: string; connection: unknown }[]).find(
             (provider) => provider.id === id,
           )?.connection;
+        // SocialCrawl is the default for X and Reddit when its key is set.
         expect(connection("x")).toMatchObject({
           connected: false,
           serverConfigured: true,
-          serverConfiguration: { service: "twitterapi" },
+          serverConfiguration: { service: "socialcrawl" },
         });
         expect(connection("reddit")).toMatchObject({
           connected: false,
           serverConfigured: true,
-          serverConfiguration: { service: "redditapis" },
+          serverConfiguration: { service: "socialcrawl" },
         });
         expect(JSON.stringify(withServerKey.json)).not.toContain(serverKey);
         expect(connection("linkedin")).toMatchObject({
@@ -831,7 +832,7 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
         });
         expect(JSON.stringify(withServerKey.json)).not.toContain(redditServerKey);
         expect(JSON.stringify(withServerKey.json)).not.toContain(linkedInServerKey);
-        // The SocialCrawl key serves every SocialCrawl source; X and Reddit keep their own keys.
+        // The SocialCrawl key serves every SocialCrawl source.
         expect(connection("threads")).toMatchObject({
           connected: false,
           serverConfigured: true,

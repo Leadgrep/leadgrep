@@ -81,9 +81,14 @@ export const aiConfig = {
 
 /** Source provider credentials. All optional: users enable only what they configure. */
 export const providerConfig = {
-  /** redditapis.com key (Reddit search through a third-party API). */
+  /** Which Reddit service to use; unset: SocialCrawl when its key is set, else redditapis.com. */
+  REDDIT_API_PROVIDER: z.preprocess(
+    blankToUndefined,
+    z.enum(["socialcrawl", "redditapis"]).optional(),
+  ),
+  /** redditapis.com key (standalone alternative to SocialCrawl for Reddit). */
   REDDIT_API_KEY: optionalString,
-  /** Which X search service the server's key is for; unset: the first one with a key. */
+  /** Which X service to use; unset: SocialCrawl when its key is set, else the first X-only key. */
   TWITTER_API_PROVIDER: z.preprocess(
     blankToUndefined,
     z.enum(["socialcrawl", "twitterapi", "socialdata", "twexapi"]).optional(),

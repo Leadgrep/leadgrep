@@ -28,9 +28,11 @@ Hacker News keeps its free official API.
   1. the provider's own saved key (e.g. an X key for twitterapi.io);
   2. the workspace's SocialCrawl key, passed with `configuration.service = "socialcrawl"`;
   3. the server's keys from the environment.
-- **Server key.** `SOCIALCRAWL_API_TOKEN` is offered to every SocialCrawl source. For X and Reddit,
-  an X-only key (`TWITTER_API_PROVIDER`, `TWITTER_API_KEY`, `SOCIALDATA_API_KEY`, `TWEX_API_KEY`) or
-  `REDDIT_API_KEY` still wins when set.
+- **Server key.** `SOCIALCRAWL_API_TOKEN` is offered to every SocialCrawl source, X and Reddit
+  included: SocialCrawl is the default. The standalone keys (`TWITTER_API_KEY`,
+  `SOCIALDATA_API_KEY`, `TWEX_API_KEY`, `REDDIT_API_KEY`) are used only when
+  `TWITTER_API_PROVIDER` / `REDDIT_API_PROVIDER` picks their service, or when no SocialCrawl key is
+  set.
 - **Shared code** (`socialcrawl/`):
   - `client.ts`: base URL, `x-api-key`, the free `GET /v1/credits/balance` key check and
     SocialCrawl's statuses;
@@ -125,7 +127,8 @@ date filter, post → lead) and one file per service implementing `RedditSearchS
   `linkedUrl` (link posts), `via`.
 - 429 and 5xx are retried up to 4 times, 2 s apart or after `Retry-After`; 401/403 (bad key), 402
   (no credits) and 400 fail at once with a message.
-- Server key: `REDDIT_API_KEY` (redditapis.com), else `SOCIALCRAWL_API_TOKEN`.
+- Server key: `SOCIALCRAWL_API_TOKEN` by default; `REDDIT_API_KEY` (redditapis.com) when
+  `REDDIT_API_PROVIDER=redditapis` or when no SocialCrawl key is set.
 - Shared with X: `createServiceHttp` (`http/service-http.ts`) sends a service's auth headers, retries
   429/5xx and turns its documented statuses into clear errors.
 
@@ -160,9 +163,9 @@ keys saved before the choice existed are twitterapi.io keys.
   Twitter" 500, TwexAPI's 429) are retried up to 4 times, 5.5 s (twitterapi.io) or 3 s apart or
   after `Retry-After`; then the run fails as retryable and the queue retries it. Bad keys, missing
   credits and rejected queries fail at once with a message naming the service.
-- Server keys: `TWITTER_API_KEY` (twitterapi.io), `SOCIALDATA_API_KEY`, `TWEX_API_KEY`, then
-  `SOCIALCRAWL_API_TOKEN`; `TWITTER_API_PROVIDER` picks one when several are set, else the first in
-  that order.
+- Server keys: `SOCIALCRAWL_API_TOKEN` by default. `TWITTER_API_PROVIDER` picks a standalone
+  service instead (`TWITTER_API_KEY` for twitterapi.io, `SOCIALDATA_API_KEY`, `TWEX_API_KEY`);
+  without a SocialCrawl key, the first of those that is set.
   `createServerProviderCredentials(env)` offers it to every workspace without its own key.
   `createBuiltinProviderRegistry({ enableMock })` returns the registry the worker uses.
 

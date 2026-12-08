@@ -740,8 +740,9 @@ X and Reddit keep twitterapi.io, SocialData, TwexAPI and redditapis.com as optio
     `/providers/socialcrawl/credentials|validate` routes, so no new routes were needed (a change
     from the plan's `/provider-accounts`).
   - The resolver tries the provider's own key, then the workspace's SocialCrawl key, then the
-    server's. `SOCIALCRAWL_API_TOKEN` serves every SocialCrawl source; X-only keys and
-    `REDDIT_API_KEY` still win for X and Reddit.
+    server's. `SOCIALCRAWL_API_TOKEN` serves every SocialCrawl source, X and Reddit included.
+    Standalone X and Reddit keys are used only when `TWITTER_API_PROVIDER` / `REDDIT_API_PROVIDER`
+    (new) picks them, or without a SocialCrawl key.
   - Connection summaries gain `account` and `accountConnected`.
 - **UI:**
   - the Providers page opens with a SocialCrawl card: one key form, status, and the sources it
@@ -767,11 +768,10 @@ SocialCrawl credits (new key, 100): probes 12, live tests 23, demo backfill 19; 
 
 - Quora's search is slow and sometimes times out upstream (refunded); retries handle it.
 - Stack Overflow had no CRM questions in the last 7 days; it suits developer-tool products best.
-- In the demo workspace X keeps its saved TwexAPI key, and the server's `REDDIT_API_KEY` wins for
-  Reddit, so X and Reddit through SocialCrawl were validated by the live tests.
-- The 26 old Firecrawl leads of the demo monitor are kept (deleting a monitor keeps its leads too);
-  they show their provider id, since the provider is gone. The "Open web: CRM questions in
-  communities" demo monitor was deleted; its 4 leads remain unattached.
+- In the demo workspace X keeps its saved TwexAPI key (a workspace's own key comes first), so X
+  through SocialCrawl was validated by the live tests.
+- The "Open web: CRM questions in communities" demo monitor and all 30 Firecrawl leads in the demo
+  workspace were deleted at the user's request.
 
 ## Next step
 
