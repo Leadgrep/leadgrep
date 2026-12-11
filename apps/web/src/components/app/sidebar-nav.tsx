@@ -107,7 +107,7 @@ export function SidebarNav({
         <div className="flex min-w-0 items-center gap-2.5 text-sm">
           <span
             aria-hidden
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-linear-to-br from-blue-500 to-violet-500 text-xs font-semibold text-white"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary ring-1 ring-primary/30"
           >
             {(user.name || user.email).charAt(0).toUpperCase()}
           </span>

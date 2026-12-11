@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <div className="flex flex-1 flex-col bg-white text-slate-900">
+    <div className="flex flex-1 flex-col bg-background text-foreground">
       <SiteHeader />
       <main className="flex-1">
         <Hero />
@@ -61,7 +61,7 @@ const reveal =
   "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 motion-safe:fill-mode-both";
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm font-semibold tracking-wide text-blue-700 uppercase">{children}</p>;
+  return <p className="eyebrow">{children}</p>;
 }
 
 function SectionHeading({
@@ -78,15 +78,15 @@ function SectionHeading({
   return (
     <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className="mt-3 text-3xl font-bold text-balance sm:text-4xl">{title}</h2>
-      {body ? <p className="mt-4 text-lg text-pretty text-slate-600">{body}</p> : null}
+      <h2 className="mt-3 font-display text-4xl font-medium text-balance sm:text-5xl">{title}</h2>
+      {body ? <p className="mt-4 text-lg text-pretty text-muted-foreground">{body}</p> : null}
     </div>
   );
 }
 
 function PrimaryCta({ children = "Start finding leads" }: { children?: React.ReactNode }) {
   return (
-    <Button asChild className="h-12 rounded-xl px-6 text-base">
+    <Button asChild className="h-12 rounded-md px-6 text-base">
       <Link href="/sign-up">
         {children} <ArrowRight aria-hidden />
       </Link>
@@ -99,7 +99,7 @@ function SecondaryCta() {
     <Button
       asChild
       variant="outline"
-      className="h-12 rounded-xl border-slate-300 bg-white px-6 text-base"
+      className="h-12 rounded-md border-white/10 bg-secondary px-6 text-base hover:bg-secondary/70"
     >
       <a href={REPOSITORY_URL}>
         <Code2 aria-hidden /> Self-host from GitHub
@@ -117,22 +117,21 @@ function Hero() {
       />
       <div
         aria-hidden
-        className="absolute -top-40 left-1/2 h-[36rem] w-[60rem] -translate-x-1/2 rounded-full bg-linear-to-br from-blue-400/30 via-violet-400/20 to-orange-300/20 blur-3xl"
+        className="absolute -top-40 left-1/2 h-[36rem] w-[60rem] -translate-x-1/2 rounded-full bg-linear-to-br from-primary/20 via-emerald-500/10 to-transparent blur-3xl"
       />
       <div className="relative mx-auto max-w-6xl px-6 pt-20 pb-24 sm:pt-28">
         <div className={`mx-auto max-w-3xl text-center ${reveal}`}>
           <a
             href={REPOSITORY_URL}
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-xs font-medium text-slate-600 shadow-xs backdrop-blur transition-colors hover:text-slate-900"
+            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-xs text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
           >
-            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+            <span className="size-1.5 rounded-full bg-primary" aria-hidden />
             Open source · AGPL-3.0 · Self-hosted
           </a>
-          <h1 className="mt-7 text-4xl font-extrabold text-balance sm:text-6xl sm:leading-[1.05]">
-            Find buyers in the conversations{" "}
-            <span className="text-gradient">already happening</span>
+          <h1 className="mt-8 font-display text-5xl font-medium tracking-tight text-balance sm:text-7xl sm:leading-[1.02]">
+            Find buyers in the conversations <span className="text-primary">already happening</span>
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-slate-600 sm:text-xl">
+          <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-muted-foreground sm:text-xl">
             LeadGrep watches Reddit, LinkedIn, X, Hacker News and more for people describing the
             problems your product solves. AI scores their buying intent, so you reply to the right
             posts first.
@@ -141,10 +140,10 @@ function Hero() {
             <PrimaryCta />
             <SecondaryCta />
           </div>
-          <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-slate-600">
+          <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
             {["Public posts only", "Never posts for you", "Bring your own AI key"].map((item) => (
               <li key={item} className="inline-flex items-center gap-1.5">
-                <Check className="size-4 text-emerald-600" aria-hidden />
+                <Check className="size-4 text-primary" aria-hidden />
                 {item}
               </li>
             ))}
@@ -160,9 +159,9 @@ function Hero() {
 
 function SourcesStrip() {
   return (
-    <section id="sources" className="scroll-mt-20 border-y border-slate-200 bg-slate-50/70">
+    <section id="sources" className="scroll-mt-20 border-y border-border bg-card/40">
       <div className="mx-auto max-w-6xl px-6 py-12 text-center">
-        <p className="text-sm font-semibold text-slate-600">
+        <p className="text-sm font-semibold text-muted-foreground">
           Listening where your buyers ask for help · {SOURCES.length} sources
         </p>
         <ul className="mt-6 flex flex-wrap justify-center gap-3">
@@ -172,7 +171,7 @@ function SourcesStrip() {
             </li>
           ))}
         </ul>
-        <p className="mt-5 text-xs text-slate-500">
+        <p className="mt-5 text-xs text-muted-foreground">
           Hacker News uses its free official API. The others run through one SocialCrawl key; X and
           Reddit can use TwexAPI or redditapis.com instead.
         </p>
@@ -200,27 +199,27 @@ function Problem() {
         title="Keyword alerts tell you who said a word. LeadGrep tells you who wants to buy."
       />
       <div className="mt-14 grid gap-6 md:grid-cols-2">
-        <div className="rounded-3xl border border-slate-200 bg-slate-50 p-8">
-          <p className="flex items-center gap-2 font-semibold text-slate-700">
-            <BellOff className="size-5 text-slate-500" aria-hidden /> Keyword alerts
+        <div className="rounded-2xl border border-border bg-card p-8">
+          <p className="flex items-center gap-2 font-semibold text-foreground/85">
+            <BellOff className="size-5 text-muted-foreground" aria-hidden /> Keyword alerts
           </p>
           <ul className="mt-6 space-y-4">
             {before.map((item) => (
-              <li key={item} className="flex gap-3 text-slate-600">
-                <X className="mt-0.5 size-5 shrink-0 text-slate-400" aria-hidden />
+              <li key={item} className="flex gap-3 text-muted-foreground">
+                <X className="mt-0.5 size-5 shrink-0 text-muted-foreground/70" aria-hidden />
                 {item}
               </li>
             ))}
           </ul>
         </div>
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200 bg-linear-to-br from-blue-50 via-white to-violet-50 p-8 shadow-lg shadow-blue-900/5">
-          <p className="flex items-center gap-2 font-semibold text-blue-800">
+        <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-linear-to-br from-primary/10 via-card to-card p-8">
+          <p className="flex items-center gap-2 font-semibold text-primary">
             <Target className="size-5" aria-hidden /> LeadGrep
           </p>
           <ul className="mt-6 space-y-4">
             {after.map((item) => (
-              <li key={item} className="flex gap-3 text-slate-800">
-                <Check className="mt-0.5 size-5 shrink-0 text-blue-600" aria-hidden />
+              <li key={item} className="flex gap-3 text-foreground">
+                <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
                 {item}
               </li>
             ))}
@@ -251,30 +250,25 @@ const STEPS = [
 
 function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-20 bg-slate-950 text-white">
+    <section id="how-it-works" className="scroll-mt-20 border-y border-border bg-card/40">
       <div className="mx-auto max-w-6xl px-6 py-24">
         <div className="max-w-2xl">
-          <p className="text-sm font-semibold tracking-wide text-blue-300 uppercase">
-            How it works
-          </p>
-          <h2 className="mt-3 text-3xl font-bold text-balance sm:text-4xl">
+          <p className="eyebrow">How it works</p>
+          <h2 className="mt-3 font-display text-4xl font-medium text-balance sm:text-5xl">
             From a product description to your first leads in minutes.
           </h2>
         </div>
         <ol className="mt-14 grid gap-6 md:grid-cols-3">
           {STEPS.map(({ icon: Icon, title, body }, index) => (
-            <li
-              key={title}
-              className="relative rounded-3xl border border-white/10 bg-white/[0.04] p-7"
-            >
+            <li key={title} className="relative rounded-2xl border border-border bg-card p-7">
               <div className="flex items-center justify-between">
-                <span className="grid size-11 place-items-center rounded-xl bg-blue-500/15 text-blue-300">
+                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
                   <Icon className="size-5" aria-hidden />
                 </span>
                 <span className="font-mono text-sm text-white/40">0{index + 1}</span>
               </div>
               <h3 className="mt-6 text-lg font-semibold">{title}</h3>
-              <p className="mt-2 leading-relaxed text-slate-300">{body}</p>
+              <p className="mt-2 leading-relaxed text-muted-foreground">{body}</p>
             </li>
           ))}
         </ol>
@@ -349,12 +343,14 @@ function FeatureRows() {
           <div key={row.title} className="grid items-center gap-12 lg:grid-cols-2">
             <div className={index % 2 === 1 ? "lg:order-2" : undefined}>
               <Eyebrow>{row.eyebrow}</Eyebrow>
-              <h3 className="mt-3 text-2xl font-bold text-balance sm:text-3xl">{row.title}</h3>
-              <p className="mt-4 text-lg text-pretty text-slate-600">{row.body}</p>
+              <h3 className="mt-3 font-display text-3xl font-medium text-balance sm:text-4xl">
+                {row.title}
+              </h3>
+              <p className="mt-4 text-lg text-pretty text-muted-foreground">{row.body}</p>
               <ul className="mt-6 space-y-3">
                 {row.points.map((point) => (
-                  <li key={point} className="flex gap-3 text-slate-700">
-                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-700">
+                  <li key={point} className="flex gap-3 text-foreground/85">
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
                       <Check className="size-3.5" aria-hidden />
                     </span>
                     {point}
@@ -363,7 +359,7 @@ function FeatureRows() {
               </ul>
             </div>
             <div
-              className={`relative isolate ${index % 2 === 1 ? "lg:order-1" : ""} before:absolute before:-inset-6 before:-z-10 before:rounded-[2rem] before:bg-linear-to-br before:from-blue-100/70 before:to-violet-100/50`}
+              className={`relative isolate ${index % 2 === 1 ? "lg:order-1" : ""} before:absolute before:-inset-6 before:-z-10 before:rounded-[2rem] before:bg-linear-to-br before:from-primary/[0.05] before:to-transparent`}
             >
               {row.visual}
             </div>
@@ -411,7 +407,7 @@ const BENTO: { icon: LucideIcon; title: string; body: string; wide?: boolean }[]
 
 function Bento() {
   return (
-    <section className="border-y border-slate-200 bg-slate-50/70">
+    <section className="border-y border-border bg-card/40">
       <div className="mx-auto max-w-6xl px-6 py-24">
         <SectionHeading
           eyebrow="Built for trust"
@@ -422,13 +418,13 @@ function Bento() {
           {BENTO.map(({ icon: Icon, title, body, wide }) => (
             <div
               key={title}
-              className={`rounded-3xl border border-slate-200 bg-white p-7 shadow-xs transition-shadow duration-200 hover:shadow-lg hover:shadow-blue-900/5 ${wide ? "lg:col-span-2" : ""}`}
+              className={`rounded-2xl border border-border bg-card p-7 transition-colors duration-200 hover:border-primary/30 ${wide ? "lg:col-span-2" : ""}`}
             >
-              <span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-700">
+              <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
                 <Icon className="size-5" aria-hidden />
               </span>
               <h3 className="mt-5 text-lg font-semibold">{title}</h3>
-              <p className="mt-2 leading-relaxed text-slate-600">{body}</p>
+              <p className="mt-2 leading-relaxed text-muted-foreground">{body}</p>
             </div>
           ))}
         </div>
@@ -458,15 +454,15 @@ const MARK_LABEL: Record<Mark, string> = { yes: "Yes", no: "No", partly: "Partly
 function MarkCell({ mark }: { mark: Mark }) {
   const icon =
     mark === "yes" ? (
-      <span className="grid size-7 place-items-center rounded-full bg-blue-600 text-white">
+      <span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">
         <Check className="size-4" aria-hidden />
       </span>
     ) : mark === "partly" ? (
-      <span className="grid size-7 place-items-center rounded-full bg-slate-100 text-slate-500">
+      <span className="grid size-7 place-items-center rounded-full bg-muted text-muted-foreground">
         <Minus className="size-4" aria-hidden />
       </span>
     ) : (
-      <span className="grid size-7 place-items-center rounded-full bg-slate-100 text-slate-400">
+      <span className="grid size-7 place-items-center rounded-full bg-muted text-muted-foreground/70">
         <X className="size-4" aria-hidden />
       </span>
     );
@@ -489,31 +485,31 @@ function Comparison() {
         title="Built for finding customers, not counting mentions"
         body="How LeadGrep differs from the two kinds of tools teams usually try first."
       />
-      <div className="mt-14 overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-xs">
+      <div className="mt-14 overflow-x-auto rounded-2xl border border-border bg-card">
         <table className="w-full min-w-[40rem] text-left">
           <thead>
-            <tr className="border-b border-slate-200 text-sm">
-              <th scope="col" className="px-6 py-5 font-semibold text-slate-500">
+            <tr className="border-b border-border text-sm">
+              <th scope="col" className="px-6 py-5 font-semibold text-muted-foreground">
                 <span className="sr-only">Capability</span>
               </th>
               <th
                 scope="col"
-                className="bg-blue-50/70 px-4 py-5 text-center font-semibold text-blue-800"
+                className="bg-primary/10 px-4 py-5 text-center font-semibold text-primary"
               >
                 LeadGrep
               </th>
-              <th scope="col" className="px-4 py-5 text-center font-semibold text-slate-700">
+              <th scope="col" className="px-4 py-5 text-center font-semibold text-foreground/85">
                 Keyword alert bots
               </th>
-              <th scope="col" className="px-4 py-5 text-center font-semibold text-slate-700">
+              <th scope="col" className="px-4 py-5 text-center font-semibold text-foreground/85">
                 Brand monitoring suites
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border">
             {COMPARISON.map((row) => (
               <tr key={row.label}>
-                <th scope="row" className="px-6 py-4 font-medium text-slate-800">
+                <th scope="row" className="px-6 py-4 font-medium text-foreground">
                   {row.label}
                 </th>
                 <MarkCell mark={row.leadgrep} />
@@ -524,7 +520,7 @@ function Comparison() {
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-center text-xs text-slate-500">
+      <p className="mt-4 text-center text-xs text-muted-foreground">
         A general comparison of tool categories; individual products vary.
       </p>
     </section>
@@ -534,29 +530,24 @@ function Comparison() {
 function SelfHost() {
   return (
     <section className="mx-auto max-w-6xl px-6 pb-24">
-      <div className="grid gap-10 overflow-hidden rounded-[2rem] bg-slate-950 p-8 text-white sm:p-12 lg:grid-cols-2 lg:items-center">
+      <div className="grid gap-10 overflow-hidden rounded-2xl border border-border bg-card p-8 sm:p-12 lg:grid-cols-2 lg:items-center">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-blue-300 uppercase">
-            Self-host in minutes
-          </p>
-          <h2 className="mt-3 text-3xl font-bold text-balance sm:text-4xl">
+          <p className="eyebrow">Self-host in minutes</p>
+          <h2 className="mt-3 font-display text-4xl font-medium text-balance sm:text-5xl">
             One compose file. Your server. Your leads.
           </h2>
-          <p className="mt-4 text-lg text-slate-300">
+          <p className="mt-4 text-lg text-muted-foreground">
             Released images for amd64 and arm64, migrations that run on start, and docs for HTTPS,
             upgrades and backups.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button
-              asChild
-              className="h-11 rounded-xl bg-white px-5 text-slate-900 hover:bg-slate-100"
-            >
+            <Button asChild className="h-11 rounded-md bg-card px-5 text-black hover:bg-card">
               <a href={`${REPOSITORY_URL}/blob/main/docs/deployment.md`}>Read the guide</a>
             </Button>
             <Button
               asChild
               variant="outline"
-              className="h-11 rounded-xl border-white/20 bg-transparent px-5 text-white hover:bg-white/10 hover:text-white"
+              className="h-11 rounded-md border-white/10 bg-secondary px-5 text-foreground hover:bg-secondary/70"
             >
               <a href={REPOSITORY_URL}>
                 <Code2 aria-hidden /> Star on GitHub
@@ -564,16 +555,16 @@ function SelfHost() {
             </Button>
           </div>
         </div>
-        <pre className="rounded-2xl border border-white/10 bg-black/40 p-5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-300 sm:text-[13px]">
+        <pre className="rounded-xl border border-border bg-black/60 p-5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground sm:text-[13px]">
           <code>
-            <span className="text-slate-500"># download the v0.1.0 release files</span>
+            <span className="text-muted-foreground"># download the v0.1.0 release files</span>
             {"\n"}RELEASE=https://github.com/Leadgrep/leadgrep/releases/download/v0.1.0
             {"\n"}curl -fsSLO $RELEASE/docker-compose.yml
             {"\n"}curl -fsSL -o .env $RELEASE/env.example
             {"\n\n"}
-            <span className="text-slate-500"># add your secrets and keys to .env, then</span>
+            <span className="text-muted-foreground"># add your secrets and keys to .env, then</span>
             {"\n"}
-            <span className="text-emerald-300">docker compose up -d</span>
+            <span className="text-primary">docker compose up -d</span>
           </code>
         </pre>
       </div>
@@ -618,7 +609,7 @@ const FAQS = [
 
 function Faq() {
   return (
-    <section id="faq" className="scroll-mt-20 border-t border-slate-200 bg-slate-50/70">
+    <section id="faq" className="scroll-mt-20 border-t border-border bg-card/40">
       <div className="mx-auto grid max-w-6xl gap-12 px-6 py-24 lg:grid-cols-[1fr_1.6fr]">
         <SectionHeading
           eyebrow="FAQ"
@@ -629,16 +620,16 @@ function Faq() {
           {FAQS.map((item) => (
             <details
               key={item.q}
-              className="group rounded-2xl border border-slate-200 bg-white px-5 shadow-xs open:shadow-md"
+              className="group rounded-xl border border-border bg-card px-5 transition-colors open:border-primary/30"
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <ChevronDown
-                  className="size-5 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
+                  className="size-5 shrink-0 text-muted-foreground/70 transition-transform duration-200 group-open:rotate-180"
                   aria-hidden
                 />
               </summary>
-              <p className="pb-5 leading-relaxed text-slate-600">{item.a}</p>
+              <p className="pb-5 leading-relaxed text-muted-foreground">{item.a}</p>
             </details>
           ))}
         </div>
@@ -650,27 +641,24 @@ function Faq() {
 function ClosingCallToAction() {
   return (
     <section className="mx-auto max-w-6xl px-6 py-24">
-      <div className="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-blue-600 via-blue-700 to-violet-700 px-8 py-16 text-center text-white shadow-2xl shadow-blue-900/20 sm:px-16">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/25 bg-linear-to-b from-primary/15 via-card to-card px-8 py-20 text-center sm:px-16">
         <div
           aria-hidden
-          className="absolute -top-24 -right-24 size-72 rounded-full bg-orange-400/30 blur-3xl"
+          className="absolute -top-24 -right-24 size-72 rounded-full bg-primary/20 blur-3xl"
         />
         <div
           aria-hidden
-          className="absolute -bottom-24 -left-24 size-72 rounded-full bg-sky-300/30 blur-3xl"
+          className="absolute -bottom-24 -left-24 size-72 rounded-full bg-emerald-400/10 blur-3xl"
         />
         <div className="relative">
-          <h2 className="mx-auto max-w-2xl text-3xl font-bold text-balance sm:text-5xl">
+          <h2 className="mx-auto max-w-2xl font-display text-4xl font-medium text-balance sm:text-6xl">
             Stop searching. Start replying.
           </h2>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-blue-100">
+          <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
             Describe your product, pick what to watch, and let the first scored leads come to you.
           </p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Button
-              asChild
-              className="h-12 rounded-xl bg-white px-6 text-base text-blue-700 hover:bg-blue-50"
-            >
+            <Button asChild className="h-12 rounded-md px-6 text-base">
               <Link href="/sign-up">
                 Create your account <ArrowRight aria-hidden />
               </Link>
@@ -678,7 +666,7 @@ function ClosingCallToAction() {
             <Button
               asChild
               variant="outline"
-              className="h-12 rounded-xl border-white/30 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white"
+              className="h-12 rounded-md border-white/10 bg-secondary px-6 text-base text-foreground hover:bg-secondary/70"
             >
               <a href={REPOSITORY_URL}>
                 <Code2 aria-hidden /> Self-host it

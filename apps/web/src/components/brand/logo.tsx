@@ -1,13 +1,13 @@
 import { cn } from "cn";
 import { ScanSearch } from "lucide-react";
 
-/** The LeadGrep mark: a lens on a blue-to-violet tile. Decorative; pair it with the name. */
+/** The LeadGrep mark: a lens on a green tile. Decorative; pair it with the name. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "inline-grid size-7 shrink-0 place-items-center rounded-lg bg-linear-to-br from-blue-600 to-violet-600 text-white shadow-sm shadow-blue-600/30",
+        "inline-grid size-7 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground shadow-[0_0_20px_-4px_var(--primary)]",
         className,
       )}
     >

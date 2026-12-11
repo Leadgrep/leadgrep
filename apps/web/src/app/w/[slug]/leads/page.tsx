@@ -185,7 +185,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
       </form>
 
       {runId ? (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/40">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] p-4 text-sm">
           <p>
             {run ? (
               <>

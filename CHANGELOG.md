@@ -16,8 +16,9 @@ changes; they are called out under **Changed**. How releases are made:
   links to its monitor and to the other leads from the same run. Existing leads are linked to their
   runs by the migration.
 - **New look.** A redesigned landing page (hero with a product illustration, sources, how it
-  works, feature walkthroughs, comparison, self-hosting, FAQ) and a new app theme: Plus Jakarta
-  Sans, a blue primary with orange for high intent, a new sidebar and sign-in pages.
+  works, feature walkthroughs, comparison, self-hosting, FAQ) and a dark theme across the site and
+  app: near-black surfaces, a mint green primary, Newsreader serif headings with Geist text, a new
+  sidebar and sign-in pages.
 - **Inbox preview pane.** Leads are a compact list with a source tile and the short source name
   (no "via SocialCrawl"). Clicking one opens a preview on the right with the score, the reasons,
   the post, the reply draft (draft, redraft, copy) and the status; "Open" goes to the full page. On

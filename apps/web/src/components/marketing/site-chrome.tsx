@@ -14,16 +14,19 @@ const NAV = [
 ];
 
 const linkClass =
-  "rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900";
+  "rounded-full px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-card hover:text-foreground";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/75 backdrop-blur-xl supports-[backdrop-filter]:bg-white/60">
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
         <Link href="/" aria-label="LeadGrep home" className="rounded-lg">
           <Logo className="text-lg" />
         </Link>
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+        <nav
+          className="hidden items-center gap-0.5 rounded-full border border-border bg-card/60 p-1 lg:flex"
+          aria-label="Main"
+        >
           {NAV.map((item) => (
             <a key={item.href} href={item.href} className={linkClass}>
               {item.label}
@@ -37,18 +40,18 @@ export function SiteHeader() {
           <Link href="/sign-in" className={`${linkClass} hidden sm:block`}>
             Sign in
           </Link>
-          <Button asChild className="h-10 rounded-xl px-4">
+          <Button asChild className="h-9 rounded-md px-4">
             <Link href="/sign-up">Get started</Link>
           </Button>
           {/* Small screens: the same links in a disclosure menu (no JavaScript needed). */}
           <details className="group relative lg:hidden">
             <summary
-              className="grid size-10 cursor-pointer list-none place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 [&::-webkit-details-marker]:hidden"
+              className="grid size-10 cursor-pointer list-none place-items-center rounded-md border border-border bg-card text-foreground [&::-webkit-details-marker]:hidden"
               aria-label="Menu"
             >
               <Menu className="size-5" aria-hidden />
             </summary>
-            <div className="absolute right-0 mt-2 flex w-56 flex-col rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+            <div className="absolute right-0 mt-2 flex w-56 flex-col rounded-xl border border-border bg-popover p-2 shadow-xl shadow-black/50">
               {NAV.map((item) => (
                 <a key={item.href} href={item.href} className={linkClass}>
                   {item.label}
@@ -98,24 +101,24 @@ const FOOTER_COLUMNS = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="border-t border-border bg-background">
       <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 md:grid-cols-[1.5fr_repeat(3,1fr)]">
         <div className="max-w-xs space-y-3">
           <Logo className="text-lg" />
-          <p className="text-sm leading-relaxed text-slate-600">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Find people describing the problems your product solves, scored for buying intent. Open
             source under AGPL-3.0.
           </p>
         </div>
         {FOOTER_COLUMNS.map((column) => (
           <div key={column.title}>
-            <p className="text-sm font-semibold text-slate-900">{column.title}</p>
+            <p className="text-sm font-semibold text-foreground">{column.title}</p>
             <ul className="mt-3 space-y-2">
               {column.links.map((link) => (
                 <li key={link.label}>
                   <a
                     href={link.href}
-                    className="text-sm text-slate-600 transition-colors hover:text-blue-700"
+                    className="text-sm text-muted-foreground transition-colors hover:text-primary"
                   >
                     {link.label}
                   </a>
@@ -125,8 +128,8 @@ export function SiteFooter() {
           </div>
         ))}
       </div>
-      <div className="border-t border-slate-100">
-        <p className="mx-auto max-w-6xl px-6 py-6 text-xs text-slate-500">
+      <div className="border-t border-border">
+        <p className="mx-auto max-w-6xl px-6 py-6 text-xs text-muted-foreground">
           LeadGrep · open source under AGPL-3.0 · reads public posts only and never posts for you.
         </p>
       </div>

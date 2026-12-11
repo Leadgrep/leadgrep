@@ -117,7 +117,7 @@ export function LeadPreview({
 
         <div className="rounded-2xl border p-4">
           <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <Sparkles className="size-4 text-violet-600" aria-hidden /> Suggested reply
+            <Sparkles className="size-4 text-primary" aria-hidden /> Suggested reply
           </h3>
           <ReplyDraft
             key={lead.id}

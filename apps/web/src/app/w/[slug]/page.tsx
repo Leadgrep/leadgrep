@@ -66,7 +66,7 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
       />
 
       {doneSteps < steps.length ? (
-        <Card className="mb-6 bg-linear-to-br from-blue-50 to-violet-50/60 ring-blue-200/70 dark:from-blue-950/40 dark:to-violet-950/30">
+        <Card className="mb-6 bg-linear-to-br from-primary/10 to-card ring-primary/25">
           <CardHeader>
             <CardTitle className="text-lg font-semibold">Get started</CardTitle>
             <CardDescription>
@@ -74,7 +74,7 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
             </CardDescription>
             <CardAction>
               <span
-                className="block h-2 w-32 overflow-hidden rounded-full bg-white ring-1 ring-blue-200"
+                className="block h-2 w-32 overflow-hidden rounded-full bg-muted ring-1 ring-primary/25"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={steps.length}
@@ -93,8 +93,8 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
               {steps.map((step, index) => (
                 <li key={step.label}>
                   {step.done ? (
-                    <span className="flex items-center gap-2.5 rounded-xl bg-white/70 px-3 py-2.5 text-sm text-muted-foreground dark:bg-white/5">
-                      <span className="grid size-6 place-items-center rounded-full bg-emerald-600 text-white">
+                    <span className="flex items-center gap-2.5 rounded-lg bg-white/[0.03] px-3 py-2.5 text-sm text-muted-foreground">
+                      <span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground">
                         <Check className="size-3.5" aria-label="Done" />
                       </span>
                       <span className="line-through">{step.label}</span>
@@ -102,9 +102,9 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
                   ) : (
                     <Link
                       href={step.href}
-                      className="flex items-center gap-2.5 rounded-xl bg-white px-3 py-2.5 text-sm font-medium shadow-xs ring-1 ring-blue-200 transition-colors hover:ring-primary dark:bg-card"
+                      className="flex items-center gap-2.5 rounded-lg bg-card px-3 py-2.5 text-sm font-medium ring-1 ring-border transition-colors hover:ring-primary"
                     >
-                      <span className="grid size-6 place-items-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700">
+                      <span className="grid size-6 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
                         {index + 1}
                       </span>
                       {step.label}
@@ -121,7 +121,7 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           icon={Inbox}
-          tone="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+          tone="bg-chart-1/15 text-chart-1"
           label="Total leads"
           value={stats.totalLeads}
           note={`${trendTotal} in the last ${LEAD_TREND_DAYS} days`}
@@ -137,14 +137,14 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
         />
         <StatTile
           icon={Sun}
-          tone="bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+          tone="bg-chart-3/15 text-chart-3"
           label="New today (UTC)"
           value={stats.leadsToday}
           note="Since midnight UTC"
         />
         <StatTile
           icon={Radar}
-          tone="bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+          tone="bg-chart-4/15 text-chart-4"
           label="Active monitors"
           value={stats.activeMonitors}
           note={`${monitors.total} in total`}
@@ -271,9 +271,7 @@ export default async function OverviewPage({ params }: PageProps<"/w/[slug]">) {
                         <Badge
                           variant={run.status === "failed" ? "destructive" : "secondary"}
                           className={
-                            run.status === "succeeded"
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                              : undefined
+                            run.status === "succeeded" ? "bg-primary/10 text-primary" : undefined
                           }
                         >
                           {RUN_STATUS_LABELS[run.status]}

@@ -1,8 +1,9 @@
 /**
  * Dashboard charts, rendered on the server as HTML (no chart library).
- * Colors: blue (--chart-1) for leads below the high-intent threshold, orange (--hot) for high
- * intent. The pair passes the dataviz palette validator on the light surface. Text never uses a
- * series color; each chart has a legend (two series), a hover/focus tooltip per mark and a table.
+ * Colors: muted blue (--chart-1) for leads below the high-intent threshold, green (--chart-2) for
+ * high intent. The pair passes the dataviz palette validator on the dark card surface. Text never
+ * uses a series color; each chart has a legend (two series), a hover/focus tooltip per mark and a
+ * table.
  */
 import { cn } from "cn";
 
@@ -31,7 +32,7 @@ export function IntentLegend({ threshold }: { threshold: number }) {
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       <li className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-[3px] bg-hot" aria-hidden />
+        <span className="size-2.5 rounded-[3px] bg-chart-2" aria-hidden />
         High intent ({threshold}+)
       </li>
       <li className="flex items-center gap-1.5">
@@ -46,7 +47,7 @@ function Tooltip({ children }: { children: React.ReactNode }) {
   return (
     <span
       role="presentation"
-      className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs whitespace-nowrap text-white shadow-lg group-hover:block group-focus-visible:block"
+      className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 rounded-md border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap text-popover-foreground shadow-lg group-hover:block group-focus-visible:block"
     >
       {children}
     </span>
@@ -109,7 +110,7 @@ export function TrendChart({
                   >
                     {entry.highIntent > 0 ? (
                       <span
-                        className="w-full rounded-t-[4px] bg-hot"
+                        className="w-full rounded-t-[4px] bg-chart-2"
                         style={{ flexGrow: entry.highIntent }}
                       />
                     ) : null}
@@ -202,7 +203,7 @@ export function ScoreColumns({
               aria-hidden
               className={cn(
                 "w-full max-w-6 rounded-t-[4px]",
-                score >= threshold ? "bg-hot" : "bg-chart-1",
+                score >= threshold ? "bg-chart-2" : "bg-chart-1",
               )}
               style={{ height: count > 0 ? `max(2px, ${(count / max) * 75}%)` : 0 }}
             />

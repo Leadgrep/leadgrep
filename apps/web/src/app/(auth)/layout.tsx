@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       />
       <div
         aria-hidden
-        className="absolute top-1/4 left-1/2 h-80 w-[40rem] -translate-x-1/2 rounded-full bg-linear-to-br from-blue-400/25 via-violet-400/15 to-orange-300/15 blur-3xl"
+        className="absolute top-1/4 left-1/2 h-80 w-[40rem] -translate-x-1/2 rounded-full bg-linear-to-br from-primary/15 via-emerald-500/5 to-transparent blur-3xl"
       />
       <Link href="/" className="relative rounded-lg" aria-label="LeadGrep home">
         <Logo className="text-xl" />

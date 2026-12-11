@@ -73,22 +73,24 @@ export function HeroMockup() {
   const [selected, ...rest] = EXAMPLE_LEADS;
   return (
     <figure className="relative">
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl shadow-blue-900/10 ring-1 ring-slate-900/5">
-        <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5">
-          <span className="size-2.5 rounded-full bg-slate-300" />
-          <span className="size-2.5 rounded-full bg-slate-300" />
-          <span className="size-2.5 rounded-full bg-slate-300" />
-          <span className="ml-3 text-xs font-medium text-slate-500">LeadGrep · Lead inbox</span>
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xl shadow-black/60 ring-1 ring-white/5">
+        <div className="flex items-center gap-2 border-b border-border bg-white/[0.02] px-4 py-2.5">
+          <span className="size-2.5 rounded-full bg-card" />
+          <span className="size-2.5 rounded-full bg-card" />
+          <span className="size-2.5 rounded-full bg-card" />
+          <span className="ml-3 text-xs font-medium text-muted-foreground">
+            LeadGrep · Lead inbox
+          </span>
         </div>
         <div className="grid text-left md:grid-cols-[3.25rem_1fr_17rem]">
-          <div className="hidden flex-col items-center gap-3 border-r border-slate-200 py-4 md:flex">
+          <div className="hidden flex-col items-center gap-3 border-r border-border py-4 md:flex">
             <LogoMark className="size-7" />
             {[Gauge, Inbox, Radar, FolderKanban, KeyRound].map((Icon, index) => (
               <span
                 key={index}
                 className={cn(
-                  "grid size-8 place-items-center rounded-lg text-slate-400",
-                  index === 1 && "bg-blue-50 text-blue-600",
+                  "grid size-8 place-items-center rounded-lg text-muted-foreground/70",
+                  index === 1 && "bg-primary/10 text-primary",
                 )}
               >
                 <Icon className="size-4" />
@@ -96,27 +98,27 @@ export function HeroMockup() {
             ))}
           </div>
           <div className="min-w-0">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <span className="text-sm font-semibold text-slate-900">Highest intent first</span>
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <span className="text-sm font-semibold text-foreground">Highest intent first</span>
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                 Score 7+
               </span>
             </div>
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-border">
               {[selected!, ...rest].map((lead, index) => (
                 <li
                   key={lead.text}
                   className={cn(
                     "flex gap-3 px-4 py-3",
-                    index === 0 && "bg-blue-50/60 shadow-[inset_3px_0_0_#2563eb]",
+                    index === 0 && "bg-primary/[0.06] shadow-[inset_3px_0_0_var(--primary)]",
                   )}
                 >
                   <Score value={lead.score} />
                   <div className="min-w-0 space-y-1">
-                    <p className="line-clamp-2 text-[13px] leading-snug text-slate-800">
+                    <p className="line-clamp-2 text-[13px] leading-snug text-foreground">
                       {lead.text}
                     </p>
-                    <p className="flex items-center gap-2 text-[11px] text-slate-500">
+                    <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
                       <SourceMark name={lead.source} className="size-4 rounded text-[7px]" />
                       {lead.source} · {lead.category} · {lead.when}
                     </p>
@@ -125,36 +127,36 @@ export function HeroMockup() {
               ))}
             </ul>
           </div>
-          <div className="hidden border-l border-slate-200 bg-slate-50/60 p-4 md:block">
+          <div className="hidden border-l border-border bg-white/[0.02] p-4 md:block">
             <div className="flex items-center gap-3">
               <Score value={selected!.score} size="lg" />
               <div>
-                <p className="text-xs font-medium text-slate-500">Buying intent</p>
-                <p className="text-sm font-semibold text-slate-900">{selected!.category}</p>
+                <p className="text-xs font-medium text-muted-foreground">Buying intent</p>
+                <p className="text-sm font-semibold text-foreground">{selected!.category}</p>
               </div>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
               Asks for a recommendation, names team size and a clear dislike of heavy tools.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {["Asking for tools", "Small team", "Budget-aware"].map((signal) => (
                 <span
                   key={signal}
-                  className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                  className="rounded-full border border-border px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
                 >
                   {signal}
                 </span>
               ))}
             </div>
-            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-900">
-                <Sparkles className="size-3.5 text-violet-600" /> Suggested reply
+            <div className="mt-4 rounded-lg border border-border bg-background/60 p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+                <Sparkles className="size-3.5 text-primary" /> Suggested reply
               </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                 For a team of five, look for something you can set up in an afternoon. (I work on
                 one of these, so I&apos;m biased…)
               </p>
-              <span className="mt-2 inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-[10px] font-medium text-white">
+              <span className="mt-2 inline-flex items-center gap-1 rounded bg-primary px-2 py-1 text-[10px] font-medium text-primary-foreground">
                 <Copy className="size-3" /> Copy reply
               </span>
             </div>
@@ -162,18 +164,20 @@ export function HeroMockup() {
         </div>
       </div>
 
-      <div className="absolute -top-5 -left-4 hidden items-center gap-2.5 rounded-xl border border-white/60 bg-white/80 px-3 py-2 shadow-lg shadow-slate-900/10 backdrop-blur-md lg:flex">
+      <div className="absolute -top-5 -left-4 hidden items-center gap-2.5 rounded-lg border border-white/10 bg-popover/80 px-3 py-2 shadow-lg shadow-black/50 backdrop-blur-md lg:flex">
         <SourceMark name="Reddit" />
         <div className="text-left">
-          <p className="text-xs font-semibold text-slate-900">New high-intent lead</p>
-          <p className="text-[11px] text-slate-500">Intent 9/10 · Seeking a recommendation</p>
+          <p className="text-xs font-semibold text-foreground">New high-intent lead</p>
+          <p className="text-[11px] text-muted-foreground">
+            Intent 9/10 · Seeking a recommendation
+          </p>
         </div>
       </div>
-      <div className="absolute -right-4 -bottom-5 hidden items-center gap-2 rounded-xl border border-white/60 bg-white/80 px-3 py-2 shadow-lg shadow-slate-900/10 backdrop-blur-md lg:flex">
-        <span className="grid size-6 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+      <div className="absolute -right-4 -bottom-5 hidden items-center gap-2 rounded-lg border border-white/10 bg-popover/80 px-3 py-2 shadow-lg shadow-black/50 backdrop-blur-md lg:flex">
+        <span className="grid size-6 place-items-center rounded-full bg-primary/10 text-primary">
           <Check className="size-3.5" />
         </span>
-        <p className="text-xs font-semibold text-slate-900">You post it. LeadGrep never does.</p>
+        <p className="text-xs font-semibold text-foreground">You post it. LeadGrep never does.</p>
       </div>
       <figcaption className="mt-8 text-center text-xs text-muted-foreground">
         Illustration with example posts.
@@ -186,7 +190,7 @@ function Panel({ children, className }: { children: React.ReactNode; className?:
   return (
     <div
       className={cn(
-        "rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-xl shadow-blue-900/5 ring-1 ring-slate-900/5",
+        "rounded-xl border border-border bg-card p-5 text-left shadow-xl shadow-black/40",
         className,
       )}
     >
@@ -197,7 +201,7 @@ function Panel({ children, className }: { children: React.ReactNode; className?:
 
 function ExampleLabel() {
   return (
-    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
       Example
     </span>
   );
@@ -211,34 +215,38 @@ export function ScoringMockup() {
         <div className="flex items-center gap-3">
           <Score value={8} size="lg" />
           <div>
-            <p className="text-xs font-medium text-slate-500">Buying intent</p>
-            <p className="font-semibold text-slate-900">Comparing alternatives</p>
+            <p className="text-xs font-medium text-muted-foreground">Buying intent</p>
+            <p className="font-semibold text-foreground">Comparing alternatives</p>
           </div>
         </div>
         <ExampleLabel />
       </div>
       <dl className="mt-5 space-y-4 text-sm">
         <div>
-          <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Why</dt>
-          <dd className="mt-1 text-slate-700">
+          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Why
+          </dt>
+          <dd className="mt-1 text-foreground/85">
             Actively evaluating replacements after a price increase, and asks peers what they use.
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             Pain point
           </dt>
-          <dd className="mt-1 text-slate-700">Renewal price doubled; support has gone quiet.</dd>
+          <dd className="mt-1 text-foreground/85">
+            Renewal price doubled; support has gone quiet.
+          </dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             Buying signals
           </dt>
           <dd className="mt-2 flex flex-wrap gap-1.5">
             {["Evaluating now", "Price trigger", "Asks for options"].map((signal) => (
               <span
                 key={signal}
-                className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700"
+                className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
               >
                 {signal}
               </span>
@@ -255,17 +263,19 @@ export function QueryMockup() {
   return (
     <Panel>
       <div className="flex items-center justify-between">
-        <p className="font-semibold text-slate-900">Monitor: CRM buyers</p>
+        <p className="font-semibold text-foreground">Monitor: CRM buyers</p>
         <ExampleLabel />
       </div>
       <div className="mt-4 space-y-4 text-sm">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Keywords</p>
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Keywords
+          </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {["crm alternative", "recommend a crm", "outgrew spreadsheets"].map((keyword) => (
               <span
                 key={keyword}
-                className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs text-slate-700"
+                className="rounded border border-border bg-white/[0.03] px-2 py-1 font-mono text-xs text-foreground/85"
               >
                 {keyword}
               </span>
@@ -273,25 +283,25 @@ export function QueryMockup() {
           </div>
         </div>
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             Boolean query
           </p>
-          <p className="mt-2 rounded-lg bg-slate-950 px-3 py-2.5 font-mono text-xs leading-relaxed text-slate-100">
-            (<span className="text-sky-300">&quot;alternative to&quot;</span>{" "}
+          <p className="mt-2 rounded-md border border-border bg-black/60 px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
+            (<span className="text-primary">&quot;alternative to&quot;</span>{" "}
             <span className="text-violet-300">OR</span>{" "}
-            <span className="text-sky-300">&quot;recommend&quot;</span>){" "}
+            <span className="text-primary">&quot;recommend&quot;</span>){" "}
             <span className="text-violet-300">AND</span> crm{" "}
             <span className="text-violet-300">NOT</span> (hiring{" "}
             <span className="text-violet-300">OR</span> job)
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="flex -space-x-1">
             {(["Reddit", "LinkedIn", "X", "Hacker News"] as const).map((source) => (
-              <SourceMark key={source} name={source} className="ring-2 ring-white" />
+              <SourceMark key={source} name={source} className="ring-2 ring-card" />
             ))}
           </div>
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
             Every 15 minutes
           </span>
         </div>
@@ -305,24 +315,24 @@ export function ReplyMockup() {
   return (
     <Panel>
       <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Sparkles className="size-4 text-violet-600" /> Suggested reply
+        <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Sparkles className="size-4 text-primary" /> Suggested reply
         </p>
         <ExampleLabel />
       </div>
-      <div className="mt-4 rounded-xl border-l-2 border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+      <div className="mt-4 rounded-md border-l-2 border-white/20 bg-white/[0.03] px-3 py-2 text-xs text-muted-foreground">
         “We&apos;re evaluating alternatives to our support tool after pricing doubled…”
       </div>
-      <p className="mt-4 text-sm leading-relaxed text-slate-700">
+      <p className="mt-4 text-sm leading-relaxed text-foreground/85">
         Price jumps at renewal are rough. Worth checking whether the tools you shortlist bill per
         seat or per ticket, since that changes a lot at your size. Disclosure: I help build one of
         them, happy to share how we compare.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
           <Copy className="size-3.5" /> Copy reply
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground/85">
           Open original <ExternalLink className="size-3.5" />
         </span>
       </div>
@@ -335,23 +345,23 @@ export function PipelineMockup() {
   const columns = [
     {
       title: "New",
-      tone: "bg-blue-500",
+      tone: "bg-chart-1",
       cards: ["Lightweight CRM for an agency", "Outgrew spreadsheets"],
     },
     { title: "Contacted", tone: "bg-violet-500", cards: ["Support tool renewal"] },
     { title: "Replied", tone: "bg-amber-500", cards: ["Follow-ups at a startup"] },
-    { title: "Won", tone: "bg-emerald-500", cards: ["Agency of five"] },
+    { title: "Won", tone: "bg-primary", cards: ["Agency of five"] },
   ];
   return (
     <Panel className="p-4">
       <div className="mb-3 flex items-center justify-between px-1">
-        <p className="text-sm font-semibold text-slate-900">Pipeline</p>
+        <p className="text-sm font-semibold text-foreground">Pipeline</p>
         <ExampleLabel />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {columns.map((column) => (
-          <div key={column.title} className="rounded-xl bg-slate-50 p-2">
-            <p className="flex items-center gap-1.5 px-1 pb-2 text-xs font-semibold text-slate-700">
+          <div key={column.title} className="rounded-lg bg-white/[0.03] p-2">
+            <p className="flex items-center gap-1.5 px-1 pb-2 text-xs font-semibold text-foreground/85">
               <span className={cn("size-2 rounded-full", column.tone)} />
               {column.title}
             </p>
@@ -359,7 +369,7 @@ export function PipelineMockup() {
               {column.cards.map((card) => (
                 <div
                   key={card}
-                  className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] leading-snug text-slate-700 shadow-xs"
+                  className="rounded-md border border-border bg-card p-2 text-[11px] leading-snug text-foreground/85"
                 >
                   {card}
                 </div>

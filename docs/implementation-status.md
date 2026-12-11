@@ -1138,20 +1138,24 @@ The user wants the app on `app.<domain>` and the main domain for marketing pages
 
 ## Redesign: landing page, app theme and dashboard (after v0.1.0, unreleased)
 
-Built with the ui-ux-pro-max design skill (design system: light SaaS, trust-blue primary, orange
-accent, Plus Jakarta Sans, subtle glass) and the dataviz skill for the charts. Content structure
+Built with the ui-ux-pro-max design skill (first a light theme, then moved to a dark theme with a
+green primary at the user's request) and the dataviz skill for the charts. Content structure
 drew on three competitor landing pages (traxy.ai, octolens.com, prospy.io); copy and visuals are
 original.
 
 ### Completed
 
-- **Theme** (`globals.css`):
-  - slate neutrals and a blue `--primary`;
-  - `--hot` (#c2410c) for high intent, used by score badges and charts;
-  - matching dark tokens;
-  - `.text-gradient` and `.bg-grid` utilities;
-  - Plus Jakarta Sans replaces Geist Sans;
-  - cards have a soft shadow and the primary button a tinted shadow.
+- **Theme** (`globals.css`, `app/layout.tsx`): dark only, after a dark green reference the user
+  chose:
+  - near-black background (#05070c), dark cards (#0b0f16) and slate borders;
+  - mint green primary (#2ceda6), also the high-intent "hot" colour on score badges;
+  - `<html class="dark">` with `color-scheme: dark`, so native selects and scrollbars are dark;
+  - Newsreader serif (`font-display`) for display headings and page titles, Geist for text,
+    and `.eyebrow` for small monospace section labels;
+  - charts use green #18b07a (high intent) and blue #5b7fc2 (other), which pass the dataviz
+    validator on the dark card surface;
+  - light-only colour classes on the landing page, mockups and dashboard were replaced by theme
+    tokens.
 - **Landing page** (`app/page.tsx`, `components/marketing/*`), section by section:
   - a glass header with a mobile menu;
   - a hero with an inbox illustration, captioned as example posts;
