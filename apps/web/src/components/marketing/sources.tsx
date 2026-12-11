@@ -1,36 +1,20 @@
-import { cn } from "cn";
+import { SourceMark as ProviderMark } from "@/components/brand/source-mark";
+import { SOURCE_BRANDS, type SourceId } from "@/lib/sources";
 
-/**
- * The sources LeadGrep searches, with a small monogram tile each (no third-party logos).
- * Keep in step with the providers in `@leadgrep/providers`.
- */
-export const SOURCES = [
-  { name: "Reddit", mark: "r/", tone: "bg-orange-600" },
-  { name: "LinkedIn", mark: "in", tone: "bg-sky-700" },
-  { name: "X", mark: "X", tone: "bg-slate-900" },
-  { name: "Hacker News", mark: "Y", tone: "bg-orange-500" },
-  { name: "Threads", mark: "@", tone: "bg-slate-800" },
-  { name: "Bluesky", mark: "bs", tone: "bg-blue-500" },
-  { name: "Quora", mark: "Q", tone: "bg-red-700" },
-  { name: "Stack Overflow", mark: "SO", tone: "bg-amber-600" },
-] as const;
+/** The sources LeadGrep searches, in display order. */
+export const SOURCES = (Object.keys(SOURCE_BRANDS) as SourceId[]).map((id) => ({
+  id,
+  name: SOURCE_BRANDS[id].name,
+}));
 
-export type SourceName = (typeof SOURCES)[number]["name"];
+export type SourceName = (typeof SOURCE_BRANDS)[SourceId]["name"];
+
+function idFor(name: SourceName): SourceId {
+  return SOURCES.find((source) => source.name === name)!.id;
+}
 
 export function SourceMark({ name, className }: { name: SourceName; className?: string }) {
-  const source = SOURCES.find((candidate) => candidate.name === name)!;
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-grid size-6 shrink-0 place-items-center rounded-md text-[10px] font-bold text-white",
-        source.tone,
-        className,
-      )}
-    >
-      {source.mark}
-    </span>
-  );
+  return <ProviderMark provider={idFor(name)} className={className} />;
 }
 
 export function SourceChip({ name }: { name: SourceName }) {

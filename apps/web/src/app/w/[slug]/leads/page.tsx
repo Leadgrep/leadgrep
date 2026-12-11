@@ -1,4 +1,11 @@
-import { LEAD_SORT_FIELDS, LEAD_STATUSES, type Lead, type MonitorRun } from "@leadgrep/types";
+import {
+  LEAD_SORT_FIELDS,
+  LEAD_STATUSES,
+  type Lead,
+  type LeadSortField,
+  type MonitorRun,
+} from "@leadgrep/types";
+import { cn } from "cn";
 import { MessageSquareText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,28 +14,44 @@ import { LocalTime } from "@/components/app/local-time";
 import { EmptyState, PageHeader } from "@/components/app/page-header";
 import { Pagination } from "@/components/app/pagination";
 import { ScoreBadge } from "@/components/app/score-badge";
+import { SourceMark } from "@/components/brand/source-mark";
+import { LeadPreview } from "@/components/leads/lead-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INTENT_CATEGORY_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
-import { leadSource, providerName } from "@/server/providers";
+import { leadSourceName, providerName } from "@/server/providers";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Lead inbox" };
 
-const SORT_LABELS: Record<(typeof LEAD_SORT_FIELDS)[number], string> = {
+const SORT_LABELS: Record<LeadSortField, string> = {
   newest: "Newest discovered",
-  score: "Highest intent",
+  score: "Highest intent first",
   published: "Newest posts",
 };
+
+type Query = Record<string, string | string[] | undefined>;
 
 function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
+/** The inbox URL with the current query, one parameter set or removed. */
+function inboxHref(base: string, query: Query, key: string, value: string | null): string {
+  const params = new URLSearchParams();
+  for (const [name, entry] of Object.entries(query)) {
+    if (name === key || entry === undefined) continue;
+    for (const item of Array.isArray(entry) ? entry : [entry]) params.append(name, item);
+  }
+  if (value !== null) params.set(key, value);
+  const search = params.toString();
+  return search ? `${base}?${search}` : base;
+}
+
 export default async function LeadsPage({ params, searchParams }: PageProps<"/w/[slug]/leads">) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const { workspace, services } = await requireWorkspace(slug);
+  const { workspace, services, can } = await requireWorkspace(slug);
 
   let result;
   let invalidFilters = false;
@@ -40,16 +63,33 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
     result = await services.leads.getLeadInbox(workspace.id, {});
   }
   const runId = invalidFilters ? "" : first(query.runId);
-  const [projects, monitors, run] = await Promise.all([
+  // Mirrors the inbox query's default: one run's leads come highest intent first.
+  const requestedSort = invalidFilters ? "" : first(query.sort);
+  const sort: LeadSortField = (LEAD_SORT_FIELDS as readonly string[]).includes(requestedSort)
+    ? (requestedSort as LeadSortField)
+    : runId
+      ? "score"
+      : "newest";
+  const selectedId = first(query.lead);
+  const [projects, monitors, run, selected] = await Promise.all([
     services.projects.listProjects(workspace.id, { page: 1, pageSize: 100 }),
     services.monitors.listMonitors(workspace.id, {}, { page: 1, pageSize: 100 }),
     runId
       ? services.monitors.getMonitorRun(workspace.id, runId).catch((): MonitorRun | null => null)
       : null,
+    selectedId
+      ? Promise.all([
+          services.leads.getLead(workspace.id, selectedId),
+          services.leads.canGenerateReplies(workspace.id),
+        ]).catch(() => null)
+      : null,
   ]);
   const monitorNames = new Map(monitors.items.map((monitor) => [monitor.id, monitor.name]));
   const base = `/w/${slug}/leads`;
-  const hasFilters = Object.keys(query).some((key) => key !== "page" && key !== "sort");
+  const hasFilters = Object.keys(query).some(
+    (key) => key !== "page" && key !== "sort" && key !== "lead",
+  );
+  const minScore = invalidFilters ? "" : first(query.minScore);
 
   return (
     <>
@@ -126,11 +166,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
         </label>
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Sort</span>
-          <select
-            name="sort"
-            defaultValue={first(query.sort) || "newest"}
-            className={selectClassName}
-          >
+          <select name="sort" defaultValue={sort} className={selectClassName}>
             {LEAD_SORT_FIELDS.map((sort) => (
               <option key={sort} value={sort}>
                 {SORT_LABELS[sort]}
@@ -204,26 +240,67 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
           )}
         </EmptyState>
       ) : (
-        <ul className="space-y-3">
-          {result.items.map((lead) => (
-            <LeadRow
-              key={lead.id}
-              lead={lead}
-              href={`${base}/${lead.id}`}
-              source={leadSource(services, lead)}
-              monitorName={lead.monitorId ? monitorNames.get(lead.monitorId) : undefined}
+        <div
+          className={cn(
+            "grid items-start gap-6",
+            selected && "lg:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_460px]",
+          )}
+        >
+          {/* On small screens an open preview replaces the list; "Back to list" closes it. */}
+          <div className={cn("min-w-0", selected && "hidden lg:block")}>
+            <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
+                <h2 className="font-semibold">{SORT_LABELS[sort]}</h2>
+                <div className="flex items-center gap-2 text-xs">
+                  {minScore ? (
+                    <span className="rounded-full bg-accent px-2.5 py-1 font-medium text-accent-foreground">
+                      Score {minScore}+
+                    </span>
+                  ) : null}
+                  <span className="text-muted-foreground">
+                    {result.total} {result.total === 1 ? "lead" : "leads"}
+                  </span>
+                </div>
+              </header>
+              <ul className="divide-y">
+                {result.items.map((lead) => (
+                  <LeadRow
+                    key={lead.id}
+                    lead={lead}
+                    href={inboxHref(base, query, "lead", lead.id)}
+                    selected={selected?.[0].id === lead.id}
+                    source={leadSourceName(services, lead)}
+                    monitorName={lead.monitorId ? monitorNames.get(lead.monitorId) : undefined}
+                  />
+                ))}
+              </ul>
+            </section>
+            <Pagination
+              basePath={base}
+              query={query}
+              page={result.page}
+              totalPages={result.totalPages}
+              total={result.total}
             />
-          ))}
-        </ul>
-      )}
+          </div>
 
-      <Pagination
-        basePath={base}
-        query={query}
-        page={result.page}
-        totalPages={result.totalPages}
-        total={result.total}
-      />
+          {selected ? (
+            <LeadPreview
+              lead={selected[0]}
+              source={leadSourceName(services, selected[0])}
+              monitorName={
+                selected[0].monitorId ? monitorNames.get(selected[0].monitorId) : undefined
+              }
+              workspaceId={workspace.id}
+              leadHref={`${base}/${selected[0].id}`}
+              closeHref={inboxHref(base, query, "lead", null)}
+              settingsHref={`/w/${slug}/settings`}
+              canWrite={can("leads:write")}
+              aiConfigured={selected[1]}
+            />
+          ) : null}
+        </div>
+      )}
     </>
   );
 }
@@ -231,38 +308,64 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
 function LeadRow({
   lead,
   href,
+  selected,
   source,
   monitorName,
 }: {
   lead: Lead;
   href: string;
+  selected: boolean;
   source: string;
   monitorName?: string;
 }) {
   const storyTitle = typeof lead.metadata.storyTitle === "string" ? lead.metadata.storyTitle : null;
+  const title = lead.title ?? (storyTitle ? `Comment on “${storyTitle}”` : null);
   return (
     <li>
       <Link
         href={href}
-        className="flex gap-4 rounded-xl border bg-card p-4 shadow-xs transition-all duration-150 hover:border-primary/40 hover:shadow-md"
+        scroll={false}
+        aria-current={selected ? "true" : undefined}
+        className={cn(
+          "relative flex gap-4 px-5 py-4 transition-colors duration-150 hover:bg-muted/50 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          selected &&
+            "bg-accent/70 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary hover:bg-accent",
+        )}
       >
-        <ScoreBadge score={lead.intentScore} />
+        <ScoreBadge score={lead.intentScore} className="size-10 shrink-0 rounded-lg text-base" />
         <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="line-clamp-1 font-medium">
-            {lead.title ?? (storyTitle ? `Comment on “${storyTitle}”` : lead.content)}
-          </p>
-          {lead.title || storyTitle ? (
-            <p className="line-clamp-2 text-sm text-muted-foreground">{lead.content}</p>
+          <p className="line-clamp-2 leading-snug font-medium">{title ?? lead.content}</p>
+          {title ? (
+            <p className="line-clamp-1 text-sm text-muted-foreground">{lead.content}</p>
           ) : null}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span>{source}</span>
-            {monitorName ? <span>Monitor: {monitorName}</span> : null}
-            {lead.authorHandle ? <span>@{lead.authorHandle}</span> : null}
-            <LocalTime value={lead.publishedAt ?? lead.discoveredAt} mode="relative" />
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <SourceMark provider={lead.provider} className="size-4 rounded text-[7px]" />
+              {source}
+            </span>
             {lead.intentCategory ? (
-              <span>{INTENT_CATEGORY_LABELS[lead.intentCategory]}</span>
+              <>
+                <Dot />
+                <span>{INTENT_CATEGORY_LABELS[lead.intentCategory]}</span>
+              </>
             ) : null}
-            <Badge variant="outline">{LEAD_STATUS_LABELS[lead.status]}</Badge>
+            <Dot />
+            <LocalTime value={lead.publishedAt ?? lead.discoveredAt} mode="relative" />
+            {lead.authorHandle ? (
+              <>
+                <Dot />
+                <span className="max-w-40 truncate">@{lead.authorHandle}</span>
+              </>
+            ) : null}
+            {monitorName ? (
+              <>
+                <Dot />
+                <span className="max-w-56 truncate">Monitor: {monitorName}</span>
+              </>
+            ) : null}
+            <Badge variant="outline" className="ml-1">
+              {LEAD_STATUS_LABELS[lead.status]}
+            </Badge>
             {lead.suggestedReply ? (
               <span className="inline-flex items-center gap-1">
                 <MessageSquareText className="size-3.5" aria-hidden />
@@ -274,4 +377,8 @@ function LeadRow({
       </Link>
     </li>
   );
+}
+
+function Dot() {
+  return <span aria-hidden>·</span>;
 }

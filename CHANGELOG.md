@@ -18,6 +18,12 @@ changes; they are called out under **Changed**. How releases are made:
 - **New look.** A redesigned landing page (hero with a product illustration, sources, how it
   works, feature walkthroughs, comparison, self-hosting, FAQ) and a new app theme: Plus Jakarta
   Sans, a blue primary with orange for high intent, a new sidebar and sign-in pages.
+- **Inbox preview pane.** Leads are a compact list with a source tile and the short source name
+  (no "via SocialCrawl"). Clicking one opens a preview on the right with the score, the reasons,
+  the post, the reply draft (draft, redraft, copy) and the status; "Open" goes to the full page. On
+  small screens the preview replaces the list.
+- **One run's leads come highest intent first.** With `runId` and no `sort`, the inbox and
+  `GET …/leads` sort by intent score; pass `sort` to change it.
 - **Dashboard charts.** Leads discovered per day over the last 14 days (high intent vs other), leads
   by source, intent scores and pipeline. The statistics now include `leadsByDay`.
 - **Separate marketing host (optional).** Set `MARKETING_URL` (e.g. `https://example.com`) next to

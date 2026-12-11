@@ -1180,6 +1180,17 @@ original.
   - columns for each intent score;
   - bars for leads by source and by pipeline status;
   - a restyled recent-runs table that links each run's leads.
+- **Inbox:**
+  - rows in one panel, with a source tile, the short source name, category, time, author,
+    monitor, status and "Reply drafted";
+  - `?lead=<id>` opens a preview pane (score, reasons, signals, reply draft, post, status) beside
+    the list, with "Open" for the full page;
+  - on small screens the preview replaces the list and "Back to list" closes it;
+  - the source tiles moved to `lib/sources.ts` and `components/brand/source-mark.tsx`, shared
+    with the landing page.
+- **Run views sort by intent:** `leadListQuerySchema` defaults `sort` to `score` when `runId` is
+  set (tested in `@leadgrep/validation`), so run links from the dashboard and monitor pages open
+  highest intent first.
 - **Statistics:** `leadsByDay` (14 zero-filled UTC days with `count` and `highIntent`) runs through
   types, core, the in-memory and Drizzle repositories and `GET …/stats`.
 

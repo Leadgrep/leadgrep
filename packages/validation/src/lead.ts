@@ -31,7 +31,8 @@ const leadListQueryFields = paginationSchema
     runId: idSchema.optional(),
     minScore: scoreSchema.optional(),
     maxScore: scoreSchema.optional(),
-    sort: z.enum(LEAD_SORT_FIELDS).default("newest"),
+    /** Default: highest intent first for one run's leads, newest discovered otherwise. */
+    sort: z.enum(LEAD_SORT_FIELDS).optional(),
   })
   .refine(
     (value) =>
@@ -39,7 +40,11 @@ const leadListQueryFields = paginationSchema
       value.maxScore === undefined ||
       value.minScore <= value.maxScore,
     { message: "minScore must not exceed maxScore", path: ["minScore"] },
-  );
+  )
+  .transform((value) => ({
+    ...value,
+    sort: value.sort ?? (value.runId ? ("score" as const) : ("newest" as const)),
+  }));
 
 /** Lead inbox query parameters (parsed from the URL search string; empty values count as unset). */
 export const leadListQuerySchema = ignoringEmptyQueryValues(leadListQueryFields);

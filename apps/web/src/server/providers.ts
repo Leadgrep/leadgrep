@@ -1,5 +1,6 @@
 import type { ProviderConnectionSummary } from "@leadgrep/types";
 import type { LeadGrepCredentialAccount, ProviderMetadata } from "@leadgrep/providers";
+import { isSourceId, SOURCE_BRANDS } from "@/lib/sources";
 import type { ServerContainer } from "./container";
 
 /** Browser-safe provider description: metadata plus connection state, never secrets. */
@@ -102,6 +103,21 @@ export async function getMonitorFormOptions(container: ServerContainer, workspac
 /** A provider's display name ("X (Twitter)"), or its id when it is no longer installed. */
 export function providerName(container: ServerContainer, providerId: string): string {
   return container.providers.find(providerId)?.displayName ?? providerId;
+}
+
+/**
+ * A lead's source as shown next to its tile: the short source name ("X", "Reddit"), plus the
+ * website for items found on one. Leaves out the service it was searched through.
+ */
+export function leadSourceName(
+  container: ServerContainer,
+  lead: { provider: string; metadata: Record<string, unknown> },
+): string {
+  const name = isSourceId(lead.provider)
+    ? SOURCE_BRANDS[lead.provider].name
+    : providerName(container, lead.provider);
+  const domain = lead.metadata.domain;
+  return typeof domain === "string" && domain ? `${name} (${domain})` : name;
 }
 
 /**
