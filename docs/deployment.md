@@ -38,6 +38,7 @@ Set in `.env`:
 | `AUTH_SECRET`                                      | Required. At least 32 characters.                                                                                                                                                     |
 | `ENCRYPTION_KEY`                                   | Required. 32 random bytes, base64. Encrypts provider credentials; keep a copy, see below.                                                                                             |
 | `APP_URL`                                          | The address users open, e.g. `https://leads.example.com`. Defaults to `http://localhost:3000`.                                                                                        |
+| `MARKETING_URL`                                    | Optional. A separate host for the landing page, e.g. `https://example.com` with `APP_URL=https://app.example.com`. See [below](#marketing-pages-on-their-own-host-optional).          |
 | `AI_PROVIDER`, `GEMINI_API_KEY` / `OPENAI_API_KEY` | Optional server-wide key. Workspaces can also add their own in Settings; without either, posts are stored unscored.                                                                   |
 | `SOCIALCRAWL_API_TOKEN`                            | Optional server-wide key for every paid source (LinkedIn, X, Reddit, Threads, Bluesky, Quora, Stack Overflow). Workspaces can save their own under Providers. Hacker News needs none. |
 | `TWEX_API_KEY`, `REDDIT_API_KEY`                   | Optional standalone keys for X and Reddit. Used when `TWITTER_API_PROVIDER=twexapi` / `REDDIT_API_PROVIDER=redditapis`, or when there is no SocialCrawl key.                          |
@@ -87,6 +88,29 @@ leads.example.com {
 with `APP_URL=https://leads.example.com` in `.env`. Browsers copy text to the clipboard
 automatically only on HTTPS (or localhost). Over plain HTTP, "Copy reply" selects the draft for
 Ctrl+C instead.
+
+## Marketing pages on their own host (optional)
+
+By default `APP_URL` serves everything: the landing page at `/` and the app. To run the app on a
+subdomain and keep the main domain for the marketing pages, set both URLs:
+
+```bash
+APP_URL=https://app.example.com
+MARKETING_URL=https://example.com
+```
+
+and point both names at the web app (for Caddy, list both site addresses or add a second block with
+the same `reverse_proxy`). Then:
+
+- on `MARKETING_URL`, the landing page is served; `/sign-in`, `/sign-up`, `/onboarding`, `/w/…` and
+  `/api/…` redirect to the same path on `APP_URL`;
+- on `APP_URL`, `/` opens the app (your first workspace, onboarding or sign-in);
+- sign-in, session cookies and API writes stay on `APP_URL` only;
+- `/api/health` answers on any host, and requests on other names (an IP address, a container name)
+  are not redirected.
+
+Locally, `*.localhost` names resolve to your machine, so `APP_URL=http://app.localhost:3000` with
+`MARKETING_URL=http://localhost:3000` works without editing the hosts file.
 
 ## Upgrading
 

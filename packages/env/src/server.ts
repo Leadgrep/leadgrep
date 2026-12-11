@@ -6,6 +6,7 @@ import {
   encryptionKey,
   logLevel,
   nodeEnv,
+  optionalUrlWithProtocol,
   parseWith,
   providerConfig,
   redisUrl,
@@ -19,6 +20,14 @@ export const serverEnvSchema = z.object({
   NODE_ENV: nodeEnv,
   LOG_LEVEL: logLevel,
   APP_URL: urlWithProtocol(/^https?$/, "must be an http(s) URL, e.g. http://localhost:3000"),
+  /**
+   * Optional separate host for the marketing pages, e.g. `https://example.com` with
+   * `APP_URL=https://app.example.com`. App paths on it redirect to `APP_URL`.
+   */
+  MARKETING_URL: optionalUrlWithProtocol(
+    /^https?$/,
+    "must be an http(s) URL, e.g. https://example.com",
+  ),
   DATABASE_URL: databaseUrl,
   REDIS_URL: redisUrl,
   AUTH_SECRET: requiredString("is required").pipe(

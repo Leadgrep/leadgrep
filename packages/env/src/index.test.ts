@@ -38,6 +38,17 @@ describe("parseServerEnv", () => {
     expect(env.GEMINI_API_KEY).toBeUndefined();
   });
 
+  it("accepts an optional marketing URL and rejects malformed ones", () => {
+    expect(parseServerEnv(validServer).MARKETING_URL).toBeUndefined();
+    expect(parseServerEnv({ ...validServer, MARKETING_URL: "" }).MARKETING_URL).toBeUndefined();
+    expect(
+      parseServerEnv({ ...validServer, MARKETING_URL: "https://example.com" }).MARKETING_URL,
+    ).toBe("https://example.com");
+    expect(
+      issuesOf(() => parseServerEnv({ ...validServer, MARKETING_URL: "example.com" })),
+    ).toEqual(["MARKETING_URL"]);
+  });
+
   it("treats empty values from .env files as unset", () => {
     const env = parseServerEnv({ ...validServer, AI_PROVIDER: "", OPENAI_API_KEY: "  " });
     expect(env.AI_PROVIDER).toBe("gemini");

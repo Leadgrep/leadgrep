@@ -1093,6 +1093,49 @@ A monitor's run history showed only counts, and the inbox mixed every monitor's 
   - a firecrawl run shows the "deleted" empty state;
   - a lead's page shows "found by …" and the run link.
 
+## Separate marketing host (after v0.1.0, unreleased)
+
+The user wants the app on `app.<domain>` and the main domain for marketing pages.
+
+### Completed
+
+- Optional `MARKETING_URL` (validated in `@leadgrep/env`, passed through `docker-compose.yml`,
+  documented in `.env.example`). It only takes effect when its host differs from `APP_URL`'s, so
+  single-host installs behave exactly as before.
+- `apps/web/src/lib/site-hosts.ts` decides each request; `src/proxy.ts` now runs on every page and
+  API path (not build assets or files with an extension):
+  - on the marketing host, `/w`, `/onboarding`, `/sign-in`, `/sign-up` and `/api` paths redirect
+    (307) to the same path and query on `APP_URL`;
+  - on the app host, `/` redirects to `/w` (first workspace, onboarding or sign-in);
+  - `/api/health` and requests on any other host (IP, container name) are never moved;
+  - redirect targets are built by setting the path on `APP_URL`'s origin, so they cannot leave it;
+  - the session-cookie check for `/w/…` and `/onboarding` is unchanged.
+- The landing page keeps relative links; on the marketing host they redirect to the app.
+- Docs: `deployment.md` (new section and env table row), `development.md`, `security.md`,
+  CHANGELOG.
+
+### Validation
+
+- Unit tests: `site-hosts.test.ts` (8) and an env test for `MARKETING_URL`. Typecheck, lint, tests
+  and Prettier all pass.
+- Dev, with `APP_URL=http://app.localhost:3000` and `MARKETING_URL=http://localhost:3000`, checked
+  with curl:
+
+  | Request                            | Result                                        |
+  | ---------------------------------- | --------------------------------------------- |
+  | `localhost:3000/`                  | 200, the landing page                         |
+  | `localhost:3000/sign-in?next=%2Fw` | 307 to `app.localhost:3000/sign-in?next=%2Fw` |
+  | `localhost:3000/w/development`     | 307 to the same path on the app host          |
+  | `localhost:3000/api/health`        | 200                                           |
+  | `app.localhost:3000/`              | 307 to `/w`                                   |
+  | `127.0.0.1:3000/sign-in`           | 200, not redirected                           |
+  | favicon                            | not handled by the proxy                      |
+
+- Chrome:
+  - the landing page's "Sign in" link opened `app.localhost:3000/sign-in`;
+  - signing in landed on `app.localhost:3000/w/development`;
+  - an old `localhost:3000/w/development/leads` link moved to the app host.
+
 ## Next step
 
 Every spec phase and the Phase 10 follow-ups are done. To publish v0.1.0 (`docs/releasing.md`):

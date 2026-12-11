@@ -31,7 +31,11 @@ for `apps/web`, `tsx watch` for `apps/worker`, and `tsdown --watch` for each pac
 ## Web app
 
 Open http://localhost:3000 (or the port `next dev` prints if 3000 is taken; then set `APP_URL` to
-match, because API writes must come from that origin). With the seed you can sign in as
+match, because API writes must come from that origin). To try the app on its own subdomain, set
+`APP_URL=http://app.localhost:3000` (and `NEXT_PUBLIC_APP_URL`) with
+`MARKETING_URL=http://localhost:3000` and restart `pnpm dev`: the app is then at
+http://app.localhost:3000 and http://localhost:3000 shows the landing page (see
+[deployment](deployment.md#marketing-pages-on-their-own-host-optional)). With the seed you can sign in as
 `dev@example.com` / `leadgrep-dev-password`; otherwise sign up and the onboarding flow creates a
 workspace, project and monitor.
 

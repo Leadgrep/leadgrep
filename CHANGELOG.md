@@ -15,6 +15,9 @@ changes; they are called out under **Changed**. How releases are made:
   shows which monitor found each lead, and the API accepts `runId` on `GET …/leads`. A lead's page
   links to its monitor and to the other leads from the same run. Existing leads are linked to their
   runs by the migration.
+- **Separate marketing host (optional).** Set `MARKETING_URL` (e.g. `https://example.com`) next to
+  `APP_URL` (e.g. `https://app.example.com`): the landing page stays on the main domain, app paths
+  there redirect to `APP_URL`, and `/` on `APP_URL` opens the app. Without it nothing changes.
 
 ## [0.1.0] - 2026-12-08
 

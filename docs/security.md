@@ -142,8 +142,10 @@ limiters fail open (the request is served and the error is logged) rather than t
   and only ever returns whether a connection exists and when it was last validated.
 - Pages read data on the server through the same workspace checks (`requireWorkspace`), so the
   browser never receives data for a workspace its user is not a member of. `src/proxy.ts` only
-  redirects visitors without a session cookie to sign-in; it is a convenience, not the
-  authorization check.
+  redirects visitors without a session cookie to sign-in (and, with `MARKETING_URL`, moves app
+  paths to `APP_URL`); it is a convenience, not the authorization check. Its host redirects only
+  ever point at `APP_URL`'s origin: the path is set on that URL, so no request can redirect to
+  another site.
 - The `?next=` parameter on sign-in only accepts same-site paths (`safeRedirectPath`), so the sign-in
   page cannot be used as an open redirect.
 - Lead content is rendered as plain text (never as HTML), and links to source posts use

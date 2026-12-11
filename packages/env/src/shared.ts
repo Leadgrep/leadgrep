@@ -37,6 +37,10 @@ export const requiredString = (message: string) =>
 export const urlWithProtocol = (protocols: RegExp, message: string) =>
   z.preprocess(blankToUndefined, z.url({ protocol: protocols, error: message }));
 
+/** Like `urlWithProtocol`, but unset (or empty) is allowed. */
+export const optionalUrlWithProtocol = (protocols: RegExp, message: string) =>
+  z.preprocess(blankToUndefined, z.url({ protocol: protocols, error: message }).optional());
+
 export const nodeEnv = z
   .preprocess(blankToUndefined, z.enum(["development", "test", "production"]).optional())
   .transform((value) => value ?? "development");

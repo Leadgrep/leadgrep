@@ -24,6 +24,7 @@ x-app-environment: &app-environment
   NODE_ENV: production
   LOG_LEVEL: ${LOG_LEVEL:-info}
   APP_URL: ${APP_URL:-http://localhost:3000}
+  MARKETING_URL: ${MARKETING_URL:-}
   DATABASE_URL: postgresql://leadgrep:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, see .env.example}@postgres:5432/leadgrep
   REDIS_URL: redis://redis:6379
   AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required, see .env.example}
