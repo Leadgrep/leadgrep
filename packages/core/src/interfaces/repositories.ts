@@ -8,6 +8,7 @@ import type {
   LeadEventType,
   LeadFilters,
   LeadSortField,
+  DailyLeadCount,
   LeadStatisticsQuery,
   LeadStatus,
   Monitor,
@@ -234,6 +235,8 @@ export interface LeadStatistics {
   leadsByStatus: { status: LeadStatus; count: number }[];
   /** Counts per scored value; scores with no leads may be omitted. */
   scoreCounts: { score: number; count: number }[];
+  /** Per UTC day since `trendStart`; days with no leads may be omitted. */
+  dailyCounts: DailyLeadCount[];
 }
 
 export interface StatisticsRepository {

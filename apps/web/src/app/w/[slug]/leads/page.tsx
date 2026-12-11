@@ -61,7 +61,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
       <form
         method="get"
         action={base}
-        className="mb-6 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7"
+        className="mb-6 grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7"
       >
         {runId ? <input type="hidden" name="runId" value={runId} /> : null}
         <label className="space-y-1 lg:col-span-2">
@@ -151,7 +151,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
       </form>
 
       {runId ? (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 p-4 text-sm">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/40">
           <p>
             {run ? (
               <>
@@ -244,7 +244,7 @@ function LeadRow({
     <li>
       <Link
         href={href}
-        className="flex gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/40"
+        className="flex gap-4 rounded-xl border bg-card p-4 shadow-xs transition-all duration-150 hover:border-primary/40 hover:shadow-md"
       >
         <ScoreBadge score={lead.intentScore} />
         <div className="min-w-0 flex-1 space-y-1.5">

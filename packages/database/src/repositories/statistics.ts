@@ -1,6 +1,6 @@
 import type { StatisticsRepository } from "@leadgrep/core";
 import type { LeadStatus } from "@leadgrep/types";
-import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import type { DatabaseExecutor } from "../client";
 import { leads } from "../schema/leads";
 import { monitorRuns, monitors } from "../schema/monitors";
@@ -10,7 +10,8 @@ export function createStatisticsRepository(db: DatabaseExecutor): StatisticsRepo
     async getLeadStatistics(workspaceId, query) {
       const inWorkspace = eq(leads.workspaceId, workspaceId);
 
-      const [totals, byProvider, byStatus, byScore] = await Promise.all([
+      const utcDay = sql<string>`to_char(${leads.discoveredAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+      const [totals, byProvider, byStatus, byScore, byDay] = await Promise.all([
         db
           .select({
             total: sql<number>`count(*)`.mapWith(Number),
@@ -44,6 +45,19 @@ export function createStatisticsRepository(db: DatabaseExecutor): StatisticsRepo
           .from(leads)
           .where(and(inWorkspace, isNotNull(leads.intentScore)))
           .groupBy(leads.intentScore),
+        db
+          .select({
+            day: utcDay,
+            count: sql<number>`count(*)`.mapWith(Number),
+            highIntent:
+              sql<number>`count(*) filter (where ${leads.intentScore} >= ${query.highIntentThreshold})`.mapWith(
+                Number,
+              ),
+          })
+          .from(leads)
+          .where(and(inWorkspace, gte(leads.discoveredAt, query.trendStart)))
+          .groupBy(utcDay)
+          .orderBy(asc(utcDay)),
       ]);
 
       const row = totals[0];
@@ -55,6 +69,7 @@ export function createStatisticsRepository(db: DatabaseExecutor): StatisticsRepo
         leadsByProvider: byProvider,
         leadsByStatus: byStatus as { status: LeadStatus; count: number }[],
         scoreCounts: byScore.map((entry) => ({ score: entry.score ?? 0, count: entry.count })),
+        dailyCounts: byDay,
       };
     },
 

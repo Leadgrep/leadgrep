@@ -40,7 +40,7 @@ describe("form helpers", () => {
       "Every 3 hours",
       "Every day",
     ]);
-    expect(scoreTone(9)).toContain("emerald");
+    expect(scoreTone(9)).toContain("bg-hot");
     expect(scoreTone(null)).toContain("muted");
   });
 });

@@ -673,6 +673,10 @@ describe("statistics", () => {
 
     const utc = await service.getDiscoveryStatistics(workspaceId, { timezone: "UTC" });
     expect(utc.leadsToday).toBe(0);
+    // 14 zero-filled UTC days ending today; the lead was discovered on one of them.
+    expect(utc.leadsByDay).toHaveLength(14);
+    expect(utc.leadsByDay.at(-1)?.day).toBe(NOW.toISOString().slice(0, 10));
+    expect(utc.leadsByDay.reduce((sum, day) => sum + day.count, 0)).toBe(1);
   });
 });
 

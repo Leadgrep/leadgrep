@@ -1,5 +1,6 @@
 import {
   HIGH_INTENT_THRESHOLD,
+  LEAD_TREND_DAYS,
   MAX_INTENT_SCORE,
   MIN_INTENT_SCORE,
   type DiscoveryStatistics,
@@ -19,10 +20,13 @@ export function createStatisticsService(deps: Pick<CoreDependencies, "repositori
       workspaceId: Id,
       options: { timezone?: string; recentRunsLimit?: number } = {},
     ): Promise<DiscoveryStatistics> {
-      const todayStart = startOfDayInTimeZone(clock.now(), options.timezone ?? "UTC");
+      const now = clock.now();
+      const todayStart = startOfDayInTimeZone(now, options.timezone ?? "UTC");
+      const days = trendDays(now);
       const [leadStats, activeMonitors, recentRuns] = await Promise.all([
         statistics.getLeadStatistics(workspaceId, {
           todayStart,
+          trendStart: new Date(`${days[0]}T00:00:00.000Z`),
           highIntentThreshold: HIGH_INTENT_THRESHOLD,
         }),
         monitors.countActive(workspaceId),
@@ -35,6 +39,9 @@ export function createStatisticsService(deps: Pick<CoreDependencies, "repositori
         scoreDistribution.push({ score, count: counts.get(score) ?? 0 });
       }
 
+      const daily = new Map(leadStats.dailyCounts.map((entry) => [entry.day, entry]));
+      const leadsByDay = days.map((day) => daily.get(day) ?? { day, count: 0, highIntent: 0 });
+
       return {
         totalLeads: leadStats.totalLeads,
         highIntentLeads: leadStats.highIntentLeads,
@@ -43,11 +50,20 @@ export function createStatisticsService(deps: Pick<CoreDependencies, "repositori
         leadsByProvider: leadStats.leadsByProvider,
         leadsByStatus: leadStats.leadsByStatus,
         scoreDistribution,
+        leadsByDay,
         unscoredLeads: leadStats.unscoredLeads,
         recentRuns,
       };
     },
   };
+}
+
+/** The last `LEAD_TREND_DAYS` UTC days ending today, oldest first, as `YYYY-MM-DD`. */
+function trendDays(now: Date): string[] {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Array.from({ length: LEAD_TREND_DAYS }, (_, index) =>
+    new Date(today - (LEAD_TREND_DAYS - 1 - index) * 86_400_000).toISOString().slice(0, 10),
+  );
 }
 
 export type StatisticsService = ReturnType<typeof createStatisticsService>;

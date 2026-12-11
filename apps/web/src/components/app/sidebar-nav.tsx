@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { createLeadGrepAuthClient } from "@leadgrep/auth/client";
+import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { selectClassName } from "./field";
 
@@ -55,14 +56,16 @@ export function SidebarNav({
   }
 
   return (
-    <div className="flex h-full flex-col gap-6 p-4" onClick={closeMenuAfterLink}>
-      <Link href={base} className="px-2 text-lg font-semibold tracking-tight">
-        LeadGrep
+    <div className="flex h-full flex-col gap-5 p-4" onClick={closeMenuAfterLink}>
+      <Link href={base} className="hidden rounded-lg px-2 pt-1 md:block" aria-label="Overview">
+        <Logo className="text-lg" />
       </Link>
-      <label className="space-y-1 px-1">
-        <span className="sr-only">Workspace</span>
+      <label className="space-y-1.5 px-1">
+        <span className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          Workspace
+        </span>
         <select
-          className={selectClassName}
+          className={cn(selectClassName, "h-9 bg-card font-medium shadow-xs")}
           value={slug}
           onChange={(event) => {
             if (event.target.value === "__new") router.push("/onboarding?new=1");
@@ -77,26 +80,41 @@ export function SidebarNav({
           <option value="__new">+ New workspace</option>
         </select>
       </label>
-      <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
+      <nav className="flex flex-1 flex-col gap-0.5" aria-label="Main">
         {NAV.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={`${base}${href}`}
             aria-current={isActive(href) ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-              isActive(href) && "bg-muted font-medium text-foreground",
+              "group/nav flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-muted hover:text-foreground dark:text-slate-300",
+              isActive(href) &&
+                "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
             )}
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon
+              className={cn(
+                "size-4 text-slate-400 transition-colors group-hover/nav:text-foreground",
+                isActive(href) && "text-sidebar-primary group-hover/nav:text-sidebar-primary",
+              )}
+              aria-hidden
+            />
             {label}
           </Link>
         ))}
       </nav>
-      <div className="space-y-2 border-t pt-4 px-1">
-        <div className="min-w-0 text-sm">
-          <p className="truncate font-medium">{user.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+      <div className="space-y-3 border-t px-1 pt-4">
+        <div className="flex min-w-0 items-center gap-2.5 text-sm">
+          <span
+            aria-hidden
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-linear-to-br from-blue-500 to-violet-500 text-xs font-semibold text-white"
+          >
+            {(user.name || user.email).charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-medium">{user.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          </div>
         </div>
         <Button
           variant="outline"

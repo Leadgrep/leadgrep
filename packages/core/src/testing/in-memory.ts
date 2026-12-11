@@ -480,6 +480,21 @@ export function createInMemoryRepositories(
             score,
             count,
           })),
+          dailyCounts: [
+            ...countBy((l) =>
+              l.discoveredAt.getTime() >= query.trendStart.getTime()
+                ? l.discoveredAt.toISOString().slice(0, 10)
+                : null,
+            ),
+          ].map(([day, count]) => ({
+            day,
+            count,
+            highIntent: leads.filter(
+              (l) =>
+                l.discoveredAt.toISOString().slice(0, 10) === day &&
+                (l.intentScore ?? 0) >= (query.highIntentThreshold ?? HIGH_INTENT_THRESHOLD),
+            ).length,
+          })),
         };
       },
       async getRecentRuns(workspaceId, limit) {

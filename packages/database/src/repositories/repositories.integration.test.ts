@@ -514,5 +514,13 @@ describe.skipIf(!process.env.DATABASE_URL)("repositories (integration)", () => {
     ]);
     expect(stats.recentRuns).toHaveLength(1);
     expect(stats.recentRuns[0]?.monitorName).toBe("stats monitor");
+    // All four were discovered today (UTC); the 13 earlier days are zero-filled.
+    expect(stats.leadsByDay).toHaveLength(14);
+    expect(stats.leadsByDay.at(-1)).toEqual({
+      day: new Date().toISOString().slice(0, 10),
+      count: 4,
+      highIntent: 2,
+    });
+    expect(stats.leadsByDay.slice(0, -1).every((day) => day.count === 0)).toBe(true);
   });
 });

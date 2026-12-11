@@ -15,6 +15,11 @@ changes; they are called out under **Changed**. How releases are made:
   shows which monitor found each lead, and the API accepts `runId` on `GET …/leads`. A lead's page
   links to its monitor and to the other leads from the same run. Existing leads are linked to their
   runs by the migration.
+- **New look.** A redesigned landing page (hero with a product illustration, sources, how it
+  works, feature walkthroughs, comparison, self-hosting, FAQ) and a new app theme: Plus Jakarta
+  Sans, a blue primary with orange for high intent, a new sidebar and sign-in pages.
+- **Dashboard charts.** Leads discovered per day over the last 14 days (high intent vs other), leads
+  by source, intent scores and pipeline. The statistics now include `leadsByDay`.
 - **Separate marketing host (optional).** Set `MARKETING_URL` (e.g. `https://example.com`) next to
   `APP_URL` (e.g. `https://app.example.com`): the landing page stays on the main domain, app paths
   there redirect to `APP_URL`, and `/` on `APP_URL` opens the app. Without it nothing changes.

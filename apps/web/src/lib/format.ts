@@ -35,8 +35,8 @@ export function formatInterval(minutes: number): string {
 /** Tailwind classes for an intent score chip: high intent stands out, low intent recedes. */
 export function scoreTone(score: number | null): string {
   if (score === null) return "bg-muted text-muted-foreground";
-  if (score >= 7) return "bg-emerald-600 text-white";
-  if (score >= 4) return "bg-amber-100 text-amber-900";
+  if (score >= 7) return "bg-hot text-hot-foreground";
+  if (score >= 4) return "bg-hot-soft text-hot-soft-foreground";
   return "bg-muted text-muted-foreground";
 }
 

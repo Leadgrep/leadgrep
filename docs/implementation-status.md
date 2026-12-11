@@ -1136,6 +1136,64 @@ The user wants the app on `app.<domain>` and the main domain for marketing pages
   - signing in landed on `app.localhost:3000/w/development`;
   - an old `localhost:3000/w/development/leads` link moved to the app host.
 
+## Redesign: landing page, app theme and dashboard (after v0.1.0, unreleased)
+
+Built with the ui-ux-pro-max design skill (design system: light SaaS, trust-blue primary, orange
+accent, Plus Jakarta Sans, subtle glass) and the dataviz skill for the charts. Content structure
+drew on three competitor landing pages (traxy.ai, octolens.com, prospy.io); copy and visuals are
+original.
+
+### Completed
+
+- **Theme** (`globals.css`):
+  - slate neutrals and a blue `--primary`;
+  - `--hot` (#c2410c) for high intent, used by score badges and charts;
+  - matching dark tokens;
+  - `.text-gradient` and `.bg-grid` utilities;
+  - Plus Jakarta Sans replaces Geist Sans;
+  - cards have a soft shadow and the primary button a tinted shadow.
+- **Landing page** (`app/page.tsx`, `components/marketing/*`), section by section:
+  - a glass header with a mobile menu;
+  - a hero with an inbox illustration, captioned as example posts;
+  - a strip of the 8 sources (monogram tiles, no third-party logos);
+  - keyword alerts versus LeadGrep;
+  - how it works;
+  - four feature walkthroughs with mockups, each labelled "Example";
+  - a bento grid of trust features;
+  - a comparison with tool categories (no named competitors);
+  - self-hosting commands;
+  - a FAQ built on `<details>`;
+  - a closing call to action and footer.
+
+  There are no customer logos, testimonials, user counts or pricing, because none exist.
+
+- **App shell:**
+  - a logo mark;
+  - a white sidebar with a labelled workspace picker, tinted active items and an avatar;
+  - a sticky mobile header;
+  - content capped at `max-w-7xl`;
+  - sign-in and sign-up on a grid and glow background.
+- **Dashboard** (`components/dashboard/charts.tsx`), all server-rendered HTML:
+  - stat tiles with icons and notes;
+  - a 14-day stacked column chart (blue other, orange high intent; the pair passes the dataviz
+    validator) with a legend, a label on the peak, hover and focus tooltips, and a table view;
+  - columns for each intent score;
+  - bars for leads by source and by pipeline status;
+  - a restyled recent-runs table that links each run's leads.
+- **Statistics:** `leadsByDay` (14 zero-filled UTC days with `count` and `highIntent`) runs through
+  types, core, the in-memory and Drizzle repositories and `GET …/stats`.
+
+### Validation
+
+- `tsc --noEmit` (types, core, database, web), `eslint` (web) and Prettier are clean.
+- Tests:
+  - unit: web 17, core 85, including the new trend assertions;
+  - integration: database 21 (the trend has 14 days and today counts 4, 2 of them high intent);
+    web 25.
+- Chrome at 1536 px wide: every landing section, the dashboard with real data, the inbox, monitors
+  and sign-up. A horizontal overflow in the self-hosting code block was fixed. The landing page was
+  not checked at phone width in the browser; it relies on its responsive classes.
+
 ## Next step
 
 Every spec phase and the Phase 10 follow-ups are done. To publish v0.1.0 (`docs/releasing.md`):

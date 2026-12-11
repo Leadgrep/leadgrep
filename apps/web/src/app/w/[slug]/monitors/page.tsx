@@ -45,7 +45,7 @@ export default async function MonitorsPage({ params }: PageProps<"/w/[slug]/moni
           )}
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-muted-foreground">
               <tr>
