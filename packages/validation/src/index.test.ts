@@ -132,20 +132,13 @@ describe("lead schemas", () => {
     });
   });
 
-  it("defaults to empty filters and newest-first", () => {
+  it("defaults to empty filters and highest intent first", () => {
     expect(leadListQuerySchema.parse({})).toMatchObject({
       page: 1,
       providers: [],
       statuses: [],
-      sort: "newest",
+      sort: "score",
     });
-  });
-
-  it("sorts one run's leads by highest intent unless a sort is given", () => {
-    const runId = "7f1c2a9e-3b4d-4e5f-8a6b-1c2d3e4f5a6b";
-    expect(leadListQuerySchema.parse({ runId }).sort).toBe("score");
-    expect(leadListQuerySchema.parse({ runId, sort: "" }).sort).toBe("score");
-    expect(leadListQuerySchema.parse({ runId, sort: "newest" }).sort).toBe("newest");
   });
 
   it("rejects out-of-range scores, page sizes and inverted score ranges", () => {
@@ -162,7 +155,7 @@ describe("lead schemas", () => {
         sort: "",
         page: "",
       }),
-    ).toEqual({ page: 1, pageSize: 25, providers: [], statuses: [], minScore: 5, sort: "newest" });
+    ).toEqual({ page: 1, pageSize: 25, providers: [], statuses: [], minScore: 5, sort: "score" });
     expect(leadListQuerySchema.safeParse({ pageSize: "500" }).success).toBe(false);
     expect(leadListQuerySchema.safeParse({ minScore: "8", maxScore: "3" }).success).toBe(false);
   });

@@ -63,13 +63,11 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
     result = await services.leads.getLeadInbox(workspace.id, {});
   }
   const runId = invalidFilters ? "" : first(query.runId);
-  // Mirrors the inbox query's default: one run's leads come highest intent first.
+  // Mirrors the inbox query's default: highest intent first.
   const requestedSort = invalidFilters ? "" : first(query.sort);
   const sort: LeadSortField = (LEAD_SORT_FIELDS as readonly string[]).includes(requestedSort)
     ? (requestedSort as LeadSortField)
-    : runId
-      ? "score"
-      : "newest";
+    : "score";
   const selectedId = first(query.lead);
   const [projects, monitors, run, selected] = await Promise.all([
     services.projects.listProjects(workspace.id, { page: 1, pageSize: 100 }),

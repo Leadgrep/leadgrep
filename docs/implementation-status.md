@@ -1188,9 +1188,9 @@ original.
   - on small screens the preview replaces the list and "Back to list" closes it;
   - the source tiles moved to `lib/sources.ts` and `components/brand/source-mark.tsx`, shared
     with the landing page.
-- **Run views sort by intent:** `leadListQuerySchema` defaults `sort` to `score` when `runId` is
-  set (tested in `@leadgrep/validation`), so run links from the dashboard and monitor pages open
-  highest intent first.
+- **Highest intent first by default:** `leadListQuerySchema` defaults `sort` to `score` (was
+  `newest`), so the inbox, run links and `GET …/leads` open highest intent first; the Sort menu
+  still switches to newest discovered or newest posts.
 - **Statistics:** `leadsByDay` (14 zero-filled UTC days with `count` and `highIntent`) runs through
   types, core, the in-memory and Drizzle repositories and `GET …/stats`.
 

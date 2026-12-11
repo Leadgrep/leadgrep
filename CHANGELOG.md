@@ -22,8 +22,8 @@ changes; they are called out under **Changed**. How releases are made:
   (no "via SocialCrawl"). Clicking one opens a preview on the right with the score, the reasons,
   the post, the reply draft (draft, redraft, copy) and the status; "Open" goes to the full page. On
   small screens the preview replaces the list.
-- **One run's leads come highest intent first.** With `runId` and no `sort`, the inbox and
-  `GET …/leads` sort by intent score; pass `sort` to change it.
+- **Highest intent first by default.** The inbox and `GET …/leads` now sort by intent score unless
+  `sort` is given (it used to be newest discovered).
 - **Dashboard charts.** Leads discovered per day over the last 14 days (high intent vs other), leads
   by source, intent scores and pipeline. The statistics now include `leadsByDay`.
 - **Separate marketing host (optional).** Set `MARKETING_URL` (e.g. `https://example.com`) next to
