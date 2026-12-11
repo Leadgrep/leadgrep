@@ -403,6 +403,7 @@ describe.skipIf(!process.env.DATABASE_URL)("REST API (integration)", () => {
             workspaceId: workspaceA,
             projectId,
             monitorId,
+            monitorRunId: null,
             provider: "hackernews",
             externalId: "hn-1",
             sourceUrl: "https://news.ycombinator.com/item?id=1",

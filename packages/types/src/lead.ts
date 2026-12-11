@@ -18,6 +18,8 @@ export interface Lead {
   projectId: Id;
   /** Null when the monitor that discovered the lead has since been deleted. */
   monitorId: Id | null;
+  /** The monitor run that discovered the lead; null for leads found before runs were linked. */
+  monitorRunId: Id | null;
   provider: ProviderId;
   externalId: string;
   sourceUrl: string;
@@ -68,6 +70,8 @@ export interface LeadFilters {
   providers?: ProviderId[];
   projectId?: Id;
   monitorId?: Id;
+  /** Only leads discovered by this monitor run. */
+  runId?: Id;
   statuses?: LeadStatus[];
   minScore?: number;
   maxScore?: number;

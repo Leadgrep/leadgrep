@@ -177,6 +177,12 @@ export function createMonitorService(deps: MonitorServiceDependencies) {
     ): Promise<Page<MonitorRun>> {
       return monitorRuns.list(workspaceId, filters, page);
     },
+
+    async getMonitorRun(workspaceId: Id, runId: Id): Promise<MonitorRun> {
+      const run = await monitorRuns.findById(workspaceId, runId);
+      if (!run) throw new NotFoundError("Monitor run");
+      return run;
+    },
   };
 }
 

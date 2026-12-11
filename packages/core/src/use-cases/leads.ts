@@ -48,6 +48,7 @@ export function createLeadService(deps: LeadServiceDependencies) {
           statuses: q.statuses.length > 0 ? q.statuses : undefined,
           projectId: q.projectId,
           monitorId: q.monitorId,
+          runId: q.runId,
           minScore: q.minScore,
           maxScore: q.maxScore,
         },

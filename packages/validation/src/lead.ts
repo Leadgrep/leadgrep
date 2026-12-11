@@ -28,6 +28,7 @@ const leadListQueryFields = paginationSchema
     statuses: queryList(leadStatusSchema),
     projectId: idSchema.optional(),
     monitorId: idSchema.optional(),
+    runId: idSchema.optional(),
     minScore: scoreSchema.optional(),
     maxScore: scoreSchema.optional(),
     sort: z.enum(LEAD_SORT_FIELDS).default("newest"),

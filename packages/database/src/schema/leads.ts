@@ -15,7 +15,7 @@ import {
 import { createdAt, id, textArray, timestamptz, updatedAt } from "./_columns";
 import { users } from "./auth";
 import { intentCategory, leadEventType, leadStatus } from "./enums";
-import { monitors } from "./monitors";
+import { monitorRuns, monitors } from "./monitors";
 import { projects } from "./projects";
 import { workspaces } from "./workspaces";
 
@@ -29,6 +29,10 @@ export const leads = pgTable(
     projectId: uuid("project_id").notNull(),
     /** Kept when the monitor is deleted, so discovered leads are not lost. */
     monitorId: uuid("monitor_id").references(() => monitors.id, { onDelete: "set null" }),
+    /** The run that discovered the lead; null for older leads or once the run is deleted. */
+    monitorRunId: uuid("monitor_run_id").references(() => monitorRuns.id, {
+      onDelete: "set null",
+    }),
     provider: text("provider").notNull(),
     /** Stable id of the item within its provider. */
     externalId: text("external_id").notNull(),
@@ -76,6 +80,7 @@ export const leads = pgTable(
     index("leads_workspace_provider_idx").on(t.workspaceId, t.provider),
     index("leads_project_id_idx").on(t.projectId),
     index("leads_monitor_id_idx").on(t.monitorId),
+    index("leads_monitor_run_id_idx").on(t.monitorRunId),
   ],
 );
 

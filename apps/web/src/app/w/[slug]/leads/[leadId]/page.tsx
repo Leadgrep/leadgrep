@@ -26,6 +26,10 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
       services.leads.canGenerateReplies(workspace.id),
     ]),
   );
+  // The monitor that found the lead; null once it has been deleted.
+  const monitor = lead.monitorId
+    ? await services.monitors.getMonitor(workspace.id, lead.monitorId).catch(() => null)
+    : null;
   const storyTitle = typeof lead.metadata.storyTitle === "string" ? lead.metadata.storyTitle : null;
 
   return (
@@ -37,6 +41,14 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
             {leadSource(services, lead)}
             {lead.authorHandle ? <> · @{lead.authorHandle}</> : null} ·{" "}
             <LocalTime value={lead.publishedAt ?? lead.discoveredAt} />
+            {monitor ? (
+              <>
+                {" · found by "}
+                <Link className="hover:underline" href={`/w/${slug}/monitors/${monitor.id}`}>
+                  {monitor.name}
+                </Link>
+              </>
+            ) : null}
           </>
         }
         actions={
@@ -155,7 +167,16 @@ export default async function LeadPage({ params }: PageProps<"/w/[slug]/leads/[l
             <CardContent>
               <ul className="space-y-2 text-sm">
                 <li className="flex justify-between gap-2">
-                  <span>Discovered</span>
+                  {lead.monitorRunId ? (
+                    <Link
+                      className="hover:underline"
+                      href={`/w/${slug}/leads?runId=${lead.monitorRunId}`}
+                    >
+                      Discovered (see this run&apos;s leads)
+                    </Link>
+                  ) : (
+                    <span>Discovered</span>
+                  )}
                   <LocalTime value={lead.discoveredAt} mode="relative" />
                 </li>
                 {history.map((event) => {

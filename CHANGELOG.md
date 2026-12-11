@@ -8,6 +8,14 @@ changes; they are called out under **Changed**. How releases are made:
 
 ## [Unreleased]
 
+### Added
+
+- **Leads by run and by monitor.** Each lead records the monitor run that found it. On a monitor's
+  page, the "New leads" count of a run opens exactly those leads. The inbox has a Monitor filter,
+  shows which monitor found each lead, and the API accepts `runId` on `GET …/leads`. A lead's page
+  links to its monitor and to the other leads from the same run. Existing leads are linked to their
+  runs by the migration.
+
 ## [0.1.0] - 2026-12-08
 
 The first release: a complete self-hosted LeadGrep.

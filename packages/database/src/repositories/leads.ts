@@ -74,6 +74,7 @@ export function createLeadRepository(db: DatabaseExecutor): LeadRepository {
       if (filters.statuses?.length) conditions.push(inArray(leads.status, filters.statuses));
       if (filters.projectId) conditions.push(eq(leads.projectId, filters.projectId));
       if (filters.monitorId) conditions.push(eq(leads.monitorId, filters.monitorId));
+      if (filters.runId) conditions.push(eq(leads.monitorRunId, filters.runId));
       if (filters.minScore !== undefined) conditions.push(gte(leads.intentScore, filters.minScore));
       if (filters.maxScore !== undefined) conditions.push(lte(leads.intentScore, filters.maxScore));
       const where = and(...conditions);

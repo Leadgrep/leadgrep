@@ -96,6 +96,7 @@ describe.skipIf(!process.env.DATABASE_URL)("repositories (integration)", () => {
       workspaceId: tenant.workspace.id,
       projectId: tenant.project.id,
       monitorId: tenant.monitor.id,
+      monitorRunId: null,
       provider: "hackernews",
       externalId,
       sourceUrl: `https://news.ycombinator.com/item?id=${externalId}`,
@@ -274,6 +275,33 @@ describe.skipIf(!process.env.DATABASE_URL)("repositories (integration)", () => {
     const paged = await leadService.getLeadInbox(ws, { pageSize: "2", page: "2", sort: "score" });
     expect(paged).toMatchObject({ total: 3, totalPages: 2, page: 2 });
     expect(paged.items.map((l) => l.externalId)).toEqual(["s3"]);
+  });
+
+  it("filters leads by the run that found them and keeps them when the run is deleted", async () => {
+    const tenant = await createTenant("by-run");
+    const ws = tenant.workspace.id;
+    const run = await repositories.monitorRuns.create({
+      monitorId: tenant.monitor.id,
+      workspaceId: ws,
+      provider: "hackernews",
+    });
+    await repositories.leads.insertMany([
+      newLead(tenant, "r1", { monitorRunId: run.id }),
+      newLead(tenant, "r2"),
+    ]);
+    const leadService = createLeadService({
+      repositories,
+      unitOfWork: createUnitOfWork(testDb.db),
+    });
+
+    const fromRun = await leadService.getLeadInbox(ws, { runId: run.id });
+    expect(fromRun.items.map((l) => [l.externalId, l.monitorRunId])).toEqual([["r1", run.id]]);
+    expect((await leadService.getLeadInbox(ws, { monitorId: tenant.monitor.id })).total).toBe(2);
+
+    // Deleting the monitor removes its runs; the leads stay, without monitor or run.
+    await repositories.monitors.delete(ws, tenant.monitor.id);
+    const [kept] = (await leadService.getLeadInbox(ws, { search: "Post r1" })).items;
+    expect(kept).toMatchObject({ monitorId: null, monitorRunId: null });
   });
 
   it("changes lead status transactionally with an event", async () => {

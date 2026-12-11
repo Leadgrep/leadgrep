@@ -93,6 +93,7 @@ export interface NewLead {
   workspaceId: Id;
   projectId: Id;
   monitorId: Id | null;
+  monitorRunId: Id | null;
   provider: ProviderId;
   externalId: string;
   sourceUrl: string;

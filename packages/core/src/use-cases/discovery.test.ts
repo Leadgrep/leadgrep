@@ -188,6 +188,7 @@ describe("discovery pipeline", () => {
     expect(leads[0]).toMatchObject({
       projectId: project.id,
       monitorId: monitor.id,
+      monitorRunId: job.runId,
       authorHandle: "ada",
     });
 

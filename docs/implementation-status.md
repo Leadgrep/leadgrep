@@ -1050,6 +1050,49 @@ pins the release version; the `@leadgrep/*` packages are versioned but not publi
   - no errors in the logs. Removed afterwards (`down -v`).
 - Remaining: tag `v0.1.0` on the same commit.
 
+## Leads by run and by monitor (after v0.1.0, unreleased)
+
+A monitor's run history showed only counts, and the inbox mixed every monitor's leads together.
+
+### Completed
+
+- `leads.monitor_run_id` (nullable, FK to `monitor_runs`, `ON DELETE SET NULL`, indexed), migration
+  `0005_lead_monitor_run`. Discovery stores the run on each new lead.
+- The migration links existing leads in two steps:
+  1. the run id stored on their `created` event;
+  2. for older leads without one, the single run of the same monitor and source that created leads
+     and whose window (`started_at` to `completed_at` + 5 s) covers `discovered_at`.
+
+  Leads with no single match stay unlinked.
+
+- Lead filter `runId` (validation, in-memory and Drizzle repositories, `GET …/leads?runId=`).
+  `getMonitorRun` was added to the monitor service.
+- Inbox:
+  - a Monitor filter;
+  - "Monitor: name" on each lead;
+  - a banner when one run is shown (source, monitor, time, "All runs of this monitor", "Show all
+    leads");
+  - an empty-state text for runs whose leads were deleted.
+- The monitor page links each run's "New leads" count to `?runId=` and links to every lead from the
+  monitor.
+- A lead's page says which monitor found it and links to the leads from the same run.
+
+### Validation
+
+- `pnpm turbo run typecheck lint test`: 46/46 tasks pass.
+- Integration tests: database 21/21 (a new test covers the run filter and the leads keeping their
+  data when the monitor and its runs are deleted), web 25/25.
+- Dev database:
+  - before the migration, no lead had a `created` event (they predate it), so the time-window step
+    linked them;
+  - after it, 373/373 leads are linked, and every run's linked count equals its `leads_created`;
+  - the exceptions are three old `firecrawl` runs (26 leads), whose leads no longer exist.
+- Browser:
+  - the monitor page links its counts;
+  - the Bluesky run shows its 18 leads with the banner;
+  - a firecrawl run shows the "deleted" empty state;
+  - a lead's page shows "found by …" and the run link.
+
 ## Next step
 
 Every spec phase and the Phase 10 follow-ups are done. To publish v0.1.0 (`docs/releasing.md`):

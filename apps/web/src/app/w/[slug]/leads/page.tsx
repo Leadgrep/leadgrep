@@ -1,4 +1,4 @@
-import { LEAD_SORT_FIELDS, LEAD_STATUSES, type Lead } from "@leadgrep/types";
+import { LEAD_SORT_FIELDS, LEAD_STATUSES, type Lead, type MonitorRun } from "@leadgrep/types";
 import { MessageSquareText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INTENT_CATEGORY_LABELS, LEAD_STATUS_LABELS } from "@/lib/format";
-import { leadSource } from "@/server/providers";
+import { leadSource, providerName } from "@/server/providers";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Lead inbox" };
@@ -39,7 +39,15 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
     invalidFilters = true;
     result = await services.leads.getLeadInbox(workspace.id, {});
   }
-  const projects = await services.projects.listProjects(workspace.id, { page: 1, pageSize: 100 });
+  const runId = invalidFilters ? "" : first(query.runId);
+  const [projects, monitors, run] = await Promise.all([
+    services.projects.listProjects(workspace.id, { page: 1, pageSize: 100 }),
+    services.monitors.listMonitors(workspace.id, {}, { page: 1, pageSize: 100 }),
+    runId
+      ? services.monitors.getMonitorRun(workspace.id, runId).catch((): MonitorRun | null => null)
+      : null,
+  ]);
+  const monitorNames = new Map(monitors.items.map((monitor) => [monitor.id, monitor.name]));
   const base = `/w/${slug}/leads`;
   const hasFilters = Object.keys(query).some((key) => key !== "page" && key !== "sort");
 
@@ -53,8 +61,9 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
       <form
         method="get"
         action={base}
-        className="mb-6 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-6"
+        className="mb-6 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7"
       >
+        {runId ? <input type="hidden" name="runId" value={runId} /> : null}
         <label className="space-y-1 lg:col-span-2">
           <span className="text-xs font-medium text-muted-foreground">Search</span>
           <Input
@@ -101,6 +110,21 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
           </select>
         </label>
         <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Monitor</span>
+          <select
+            name="monitorId"
+            defaultValue={first(query.monitorId)}
+            className={selectClassName}
+          >
+            <option value="">All monitors</option>
+            {monitors.items.map((monitor) => (
+              <option key={monitor.id} value={monitor.id}>
+                {monitor.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Sort</span>
           <select
             name="sort"
@@ -114,7 +138,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
             ))}
           </select>
         </label>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-6">
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-4 xl:col-span-7">
           <Button type="submit" size="sm">
             Apply filters
           </Button>
@@ -126,6 +150,37 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
         </div>
       </form>
 
+      {runId ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 p-4 text-sm">
+          <p>
+            {run ? (
+              <>
+                Showing leads from the {providerName(services, run.provider)} run of{" "}
+                <Link
+                  className="font-medium underline"
+                  href={`/w/${slug}/monitors/${run.monitorId}`}
+                >
+                  {monitorNames.get(run.monitorId) ?? "a monitor"}
+                </Link>{" "}
+                on <LocalTime value={run.startedAt} />.
+              </>
+            ) : (
+              "Showing leads from one monitor run."
+            )}
+          </p>
+          <div className="flex gap-2">
+            {run ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`${base}?monitorId=${run.monitorId}`}>All runs of this monitor</Link>
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={base}>Show all leads</Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {invalidFilters ? (
         <p className="mb-4 text-sm text-destructive">
           Some filters in the address were invalid and were ignored.
@@ -134,7 +189,9 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
 
       {result.items.length === 0 ? (
         <EmptyState title={hasFilters ? "No leads match these filters" : "No leads yet"}>
-          {hasFilters ? (
+          {runId && run && run.leadsCreated > 0 ? (
+            "The leads this run found have since been deleted, or don't match the other filters."
+          ) : hasFilters ? (
             "Try a lower minimum score or clear the filters."
           ) : (
             <>
@@ -154,6 +211,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
               lead={lead}
               href={`${base}/${lead.id}`}
               source={leadSource(services, lead)}
+              monitorName={lead.monitorId ? monitorNames.get(lead.monitorId) : undefined}
             />
           ))}
         </ul>
@@ -170,7 +228,17 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/w/
   );
 }
 
-function LeadRow({ lead, href, source }: { lead: Lead; href: string; source: string }) {
+function LeadRow({
+  lead,
+  href,
+  source,
+  monitorName,
+}: {
+  lead: Lead;
+  href: string;
+  source: string;
+  monitorName?: string;
+}) {
   const storyTitle = typeof lead.metadata.storyTitle === "string" ? lead.metadata.storyTitle : null;
   return (
     <li>
@@ -188,6 +256,7 @@ function LeadRow({ lead, href, source }: { lead: Lead; href: string; source: str
           ) : null}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>{source}</span>
+            {monitorName ? <span>Monitor: {monitorName}</span> : null}
             {lead.authorHandle ? <span>@{lead.authorHandle}</span> : null}
             <LocalTime value={lead.publishedAt ?? lead.discoveredAt} mode="relative" />
             {lead.intentCategory ? (

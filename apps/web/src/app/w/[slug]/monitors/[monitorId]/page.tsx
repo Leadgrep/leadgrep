@@ -83,7 +83,13 @@ export default async function MonitorPage({
       <Card className="mb-8">
         <CardHeader>
           <CardTitle>Run history</CardTitle>
-          <CardDescription>One run per source each time the monitor runs.</CardDescription>
+          <CardDescription>
+            One run per source each time the monitor runs. Click a lead count to see those leads, or{" "}
+            <Link className="underline" href={`/w/${slug}/leads?monitorId=${monitor.id}`}>
+              view every lead from this monitor
+            </Link>
+            .
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {runs.items.length === 0 ? (
@@ -118,7 +124,18 @@ export default async function MonitorPage({
                         ) : null}
                       </td>
                       <td className="py-2 tabular-nums">{run.postsFetched}</td>
-                      <td className="py-2 tabular-nums">{run.leadsCreated}</td>
+                      <td className="py-2 tabular-nums">
+                        {run.leadsCreated > 0 ? (
+                          <Link
+                            className="font-medium underline underline-offset-4"
+                            href={`/w/${slug}/leads?runId=${run.id}`}
+                          >
+                            {run.leadsCreated}
+                          </Link>
+                        ) : (
+                          run.leadsCreated
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

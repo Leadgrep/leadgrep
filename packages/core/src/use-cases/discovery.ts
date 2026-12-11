@@ -294,6 +294,7 @@ export function createDiscoveryService(deps: DiscoveryServiceDependencies) {
             workspaceId: job.workspaceId,
             projectId: project.id,
             monitorId: monitor.id,
+            monitorRunId: run.id,
             provider: provider.id,
             externalId: post.externalId,
             sourceUrl: post.sourceUrl,

@@ -325,6 +325,7 @@ export function createInMemoryRepositories(
             (!filters.statuses || filters.statuses.includes(lead.status)) &&
             (!filters.projectId || lead.projectId === filters.projectId) &&
             (!filters.monitorId || lead.monitorId === filters.monitorId) &&
+            (!filters.runId || lead.monitorRunId === filters.runId) &&
             (filters.minScore === undefined || (lead.intentScore ?? 0) >= filters.minScore) &&
             (filters.maxScore === undefined ||
               (lead.intentScore !== null && lead.intentScore <= filters.maxScore)) &&
